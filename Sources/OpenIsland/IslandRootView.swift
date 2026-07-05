@@ -1,7 +1,16 @@
 import SwiftUI
 import IslandCore
 
-/// Root SwiftUI view — matches DynamicNotchKit's `NotchView` layout exactly.
+/// Root SwiftUI view — mirrors DynamicNotchKit's `NotchView` layout exactly.
+///
+/// ## Architecture
+///
+/// DynamicNotchKit uses three layers:
+/// 1. `NotchContentView` — shadow + `.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)`
+/// 2. `NotchView` — notch shape mask + content + x-offset compensation
+/// 3. `DynamicNotch` — state management + window lifecycle
+///
+/// Our `IslandRootView` combines NotchContentView + NotchView into one view.
 ///
 /// ## Critical pattern
 ///
@@ -10,19 +19,22 @@ import IslandCore
 ///   pass through to desktop/menu bar automatically. No custom hitTest needed.
 /// - `.clipShape` only clips visuals, NOT hit-testing — it would block clicks.
 ///
-/// ## Layout
+/// ## X-offset compensation
 ///
-/// ```
-/// notchContent()
-///     .background { Rectangle().foregroundStyle(.black).padding(-50) }  ← overshoot guard
-///     .mask { NotchShape(...).padding(.horizontal, 0.5)
-///                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
-/// ```
+/// When compact leading/trailing content have different widths, the pill
+/// shifts so it stays visually centered around the notch:
+///   compactXOffset = (trailingWidth - leadingWidth) / 2
+/// The mask shifts by this amount, and the content shifts opposite.
 struct IslandRootView: View {
     @ObservedObject var model: IslandModel
     var onPillTapped: () -> Void
     var onPermissionReply: (String, String) -> Void
     var onHoverChanged: (Bool) -> Void
+
+    // Width tracking stored in the model (avoids @State which needs
+    // Xcode.app's SwiftUI macro plugin). Updated via GeometryReader.
+    private var compactLeadingWidth: CGFloat { model.compactLeadingWidth }
+    private var compactTrailingWidth: CGFloat { model.compactTrailingWidth }
 
     // MARK: - Derived state (matches DynamicNotchKit's NotchView)
 
@@ -52,7 +64,23 @@ struct IslandRootView: View {
         model.state.pendingPermission != nil && model.config.showPermissionButtons
     }
 
-    // MARK: - Body (DynamicNotchKit NotchView.body)
+    // MARK: - X-offset compensation (DynamicNotchKit exact pattern)
+
+    /// When the pill is compact, shift the whole mask so the pill stays
+    /// visually centered around the notch even when leading/trailing
+    /// content widths differ.
+    private var xOffset: CGFloat {
+        if !isCompact { return 0 }
+        return compactXOffset
+    }
+
+    private var compactXOffset: CGFloat {
+        (compactTrailingWidth - compactLeadingWidth) / 2
+    }
+
+    private var safeAreaInset: CGFloat { 15 }
+
+    // MARK: - Body (DynamicNotchKit NotchContentView + NotchView combined)
 
     var body: some View {
         notchContent()
@@ -64,8 +92,6 @@ struct IslandRootView: View {
                     .padding(-50)
             }
             // .mask (NOT .clipShape!) — clips BOTH visuals AND hit-testing.
-            // This is the key to click-through: clicks outside the mask
-            // shape pass through to whatever is behind (menu bar, desktop).
             .mask {
                 NotchShape(
                     topCornerRadius: topRadius,
@@ -78,33 +104,54 @@ struct IslandRootView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            .animation(.smooth, value: isHidden)
-            // THIS IS THE CRITICAL FIX — DynamicNotchKit's NotchContentView
-            // wraps everything in this frame. Without it, SwiftUI doesn't
-            // fill the NSHostingView and the content isn't anchored to the
-            // top of the half-screen canvas (where the notch is).
+            // X-offset compensation — keeps the pill centered around the
+            // physical notch when left/right content widths differ.
+            .offset(x: xOffset)
+            // Shadow (DynamicNotchKit NotchContentView pattern)
+            .shadow(
+                color: .black.opacity(shadowOpacity),
+                radius: shadowRadius
+            )
+            // NotchContentView wraps everything in this frame
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .animation(.smooth, value: [compactLeadingWidth, compactTrailingWidth])
+    }
+
+    // MARK: - Shadow (matches DynamicNotchKit NotchContentView)
+
+    private var shadowOpacity: CGFloat {
+        if isExpanded {
+            return model.hovering ? 0.8 : 0.5
+        } else {
+            return 0.0
+        }
+    }
+
+    private var shadowRadius: CGFloat {
+        if isHidden { return 0 }
+        if model.hovering && isExpanded { return 20 }
+        return isExpanded ? 10 : 0
     }
 
     // MARK: - Notch content (DynamicNotchKit NotchView.notchContent)
 
     private func notchContent() -> some View {
         ZStack {
-            // Compact pill content
             compactContent()
                 .fixedSize()
+                .offset(x: isCompact ? 0 : compactXOffset)
                 .frame(
                     width: isCompact ? nil : notchWidth,
                     height: (isCompact && model.hovering) ? menubarHeight : notchHeight
                 )
 
-            // Expanded card content
             expandedContent()
                 .fixedSize()
                 .frame(
                     maxWidth: isExpanded ? nil : 0,
                     maxHeight: isExpanded ? nil : 0
                 )
+                .offset(x: isCompact ? -compactXOffset : 0)
         }
         .padding(.horizontal, topRadius)
         .fixedSize()
@@ -118,28 +165,34 @@ struct IslandRootView: View {
 
     private func compactContent() -> some View {
         HStack(spacing: 0) {
-            // Leading content (state dot)
             if isCompact {
                 stateDot
                     .padding(.leading, 8)
                     .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: 8) }
                     .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 4) }
                     .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 8) }
-                    .transition(.opacity)
+                    .background(GeometryReader { g in Color.clear.onAppear { model.compactLeadingWidth = g.size.width }.onChange(of: g.size.width) { _, new in model.compactLeadingWidth = new } })
+                    .transition(
+                        .scale(scale: 0.01, anchor: .trailing)
+                            .combined(with: .opacity)
+                    )
             }
 
             // Spacer matching notch width (DynamicNotchKit pattern)
             Spacer()
                 .frame(width: notchWidth)
 
-            // Trailing content (elapsed)
             if isCompact {
                 trailingContent
                     .padding(.trailing, 8)
                     .safeAreaInset(edge: .trailing, spacing: 0) { Color.clear.frame(width: 8) }
                     .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 4) }
                     .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 8) }
-                    .transition(.opacity)
+                    .background(GeometryReader { g in Color.clear.onAppear { model.compactTrailingWidth = g.size.width }.onChange(of: g.size.width) { _, new in model.compactTrailingWidth = new } })
+                    .transition(
+                        .scale(scale: 0.01, anchor: .leading)
+                            .combined(with: .opacity)
+                    )
             }
         }
         .frame(height: notchHeight)
@@ -191,15 +244,15 @@ struct IslandRootView: View {
                 }
                 .padding(.horizontal, 12)
                 .transition(
-                    .opacity.combined(with: .scale(scale: 0.94, anchor: .top))
+                    .scale(scale: 0.6, anchor: .top)
+                        .combined(with: .opacity)
                 )
             }
         }
-        // DynamicNotchKit: safe area insets
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: notchHeight) }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 10) }
-        .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: 10) }
-        .safeAreaInset(edge: .trailing, spacing: 0) { Color.clear.frame(width: 10) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: safeAreaInset) }
+        .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: safeAreaInset) }
+        .safeAreaInset(edge: .trailing, spacing: 0) { Color.clear.frame(width: safeAreaInset) }
         .frame(minWidth: notchWidth)
     }
 

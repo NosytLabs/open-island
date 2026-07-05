@@ -22,6 +22,16 @@ final class IslandModel: ObservableObject {
 	/// edit `~/.config/openisland/config.json` without restarting).
 	@Published var config: AppConfig = .load()
 
+	/// Width of the compact leading content (updated by GeometryReader
+	/// in IslandRootView). Used to compute x-offset compensation so the
+	/// pill stays visually centered around the physical notch when
+	/// left/right content widths differ. Matches DynamicNotchKit's
+	/// `@State compactLeadingWidth`.
+	@Published var compactLeadingWidth: CGFloat = 0
+
+	/// Width of the compact trailing content. See compactLeadingWidth.
+	@Published var compactTrailingWidth: CGFloat = 0
+
 	/// Most recent state — used so we don't republish identical state.
 	/// StateFile is Equatable, so we compare directly instead of building
 	/// a manual string signature.

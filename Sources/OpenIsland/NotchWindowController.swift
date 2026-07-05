@@ -18,7 +18,6 @@ final class NotchWindowController {
     private weak var appController: AppController?
 
     private var panel: NotchPanel?
-    private var hosting: NSHostingView<IslandRootView>?
 
     /// NSEvent monitor for scroll detection near the notch.
     private var scrollMonitor: Any?
@@ -39,7 +38,7 @@ final class NotchWindowController {
         if let m = scrollMonitor { NSEvent.removeMonitor(m) }
     }
 
-    // MARK: - Lifecycle
+    // MARK: - Lifecycle (matches DynamicNotchKit DynamicNotch.initializeWindow)
 
     func install() {
         guard panel == nil else { return }
@@ -48,8 +47,6 @@ final class NotchWindowController {
         // Push notch geometry — DynamicNotchKit uses notchFrameWithMenubarAsBackup.size
         model.notchSize = screen.notchFrameWithMenubarAsBackup.size
 
-        // Build hosting view — plain NSHostingView, no custom subclass needed.
-        // The .mask in SwiftUI handles click-through automatically.
         let root = IslandRootView(model: model,
             onPillTapped: { [weak self] in
                 MainActor.assumeIsolated {
@@ -73,7 +70,15 @@ final class NotchWindowController {
             }
         )
         let hosting = NSHostingView(rootView: root)
-        self.hosting = hosting
+
+        // DynamicNotchKit exact pattern: create panel with contentRect: .zero, defer: true
+        let panel = NotchPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true
+        )
+        panel.contentView = hosting
 
         // Half-screen canvas (DynamicNotchKit exact pattern).
         let size = NSSize(
@@ -84,14 +89,9 @@ final class NotchWindowController {
             x: screen.frame.midX - size.width / 2,
             y: screen.frame.maxY - size.height
         )
-        let canvas = NSRect(origin: origin, size: size)
 
-        let panel = NotchPanel(contentRect: .zero)
-        panel.contentView = hosting
-        panel.setFrame(canvas, display: false)
-        hosting.frame = NSRect(origin: .zero, size: canvas.size)
+        panel.setFrame(NSRect(origin: origin, size: size), display: false)
         panel.layoutIfNeeded()
-        self.panel = panel
 
         // DynamicNotchKit showWindow pattern: start invisible, then fade in
         panel.alphaValue = 0
@@ -103,6 +103,7 @@ final class NotchWindowController {
             panel.animator().alphaValue = 1
         }
 
+        self.panel = panel
         installScrollMonitor()
     }
 
@@ -110,7 +111,7 @@ final class NotchWindowController {
         if let m = scrollMonitor { NSEvent.removeMonitor(m); scrollMonitor = nil }
         NotificationCenter.default.removeObserver(self)
         guard let p = panel else {
-            panel = nil; hosting = nil
+            panel = nil
             return
         }
         // DynamicNotchKit: fadeOutWindow pattern
@@ -121,7 +122,7 @@ final class NotchWindowController {
         } completionHandler: {
             p.orderOut(nil)
         }
-        panel = nil; hosting = nil
+        panel = nil
     }
 
     // MARK: - Scroll detection
@@ -160,6 +161,5 @@ final class NotchWindowController {
             y: screen.frame.maxY - size.height
         )
         panel.setFrame(NSRect(origin: origin, size: size), display: true)
-        hosting?.frame = NSRect(origin: .zero, size: size)
     }
 }
