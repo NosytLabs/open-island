@@ -16,8 +16,8 @@ well under 2,000 lines of Swift + 250 lines of JS — so onboarding is fast.
 5. Run the full test + build suite:
    ```bash
    swift build
-   ./scripts/test.sh
-   node Tests/plugin.test.js
+   ./scripts/test.sh       # 36 Swift tests
+   node Tests/plugin.test.js  # 35 plugin tests (Node 18+)
    ```
 6. Open a PR. Reference the issue it closes. CI-friendly PRs with
    green tests merge first.

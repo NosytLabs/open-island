@@ -3,79 +3,69 @@
 
 # OpenIsland
 
-**Turn your MacBook notch into a Dynamic Island–style status display for [opencode](https://opencode.ai) — with permission bubbles.**
+**Dynamic Island for your MacBook notch — live status for [opencode](https://opencode.ai)**
 
 <p>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-brightgreen.svg" alt="macOS 14+">
-  <img src="https://img.shields.io/badge/Swift-5-orange.svg" alt="Swift 5">
+  <img src="https://img.shields.io/badge/Swift-5.9-orange.svg" alt="Swift 5.9">
   <img src="https://img.shields.io/badge/node-18%2B-339933.svg" alt="Node 18+">
   <a href="releases"><img src="https://img.shields.io/github/v/release/NosytLabs/open-island" alt="Release"></a>
-  <img src="https://img.shields.io/badge/tests-71%20passing-2EA44F.svg" alt="71 tests">
-  <img src="https://img.shields.io/badge/binary-~750KB-2EA44F.svg" alt="binary size">
+  <img src="https://img.shields.io/badge/tests-36%20passing-2EA44F.svg" alt="36 tests">
+  <img src="https://img.shields.io/badge/binary-~750KB-2EA44F.svg" alt="~750KB binary">
   <img src="https://img.shields.io/badge/dependencies-zero-2EA44F.svg" alt="Zero deps">
 </p>
 
-**Pure Swift, zero dependencies, ~750 KB binary.** A tiny Node plugin
-watches your agent's events and renders a real Dynamic Island in your
-MacBook notch — with click-to-expand and **Allow / Always / Deny**
-buttons when opencode asks for permission.
+Pure Swift. Zero dependencies. ~750 KB binary. A tiny Node plugin watches
+your agent's events and renders a real Dynamic Island in your MacBook
+notch — with click-to-expand and **Allow / Always / Deny** permission
+buttons.
 
 </div>
 
 ---
 
-## What is OpenIsland?
+## What it does
 
-OpenIsland turns your MacBook's notch into a living indicator for what
-[opencode](https://opencode.ai) is doing right now. No more alt-tabbing
-back to the terminal — glance up and see exactly what your agent is
-doing:
+OpenIsland turns your MacBook's notch into a live indicator for what
+[opencode](https://opencode.ai) is doing. No more alt-tabbing — glance
+up and see:
 
 - 💭 **Thinking** — agent is reasoning between tools
-- ⚒️ **Working** — tool is executing (shows tool name + elapsed time)
-- ✋ **Awaiting permission** — pill pops a real **Allow / Always / Deny**
-  bubble so you can decide without finding the terminal
+- ⚒️ **Working** — tool running (shows name + elapsed time)
+- ✋ **Awaiting permission** — pill pops **Allow / Always / Deny** so you can decide without finding the terminal
 - ✅ **Done** — task completed
-- ⚠️ **Error / retry** — provider error, rate limit, crash
-- ◯ **Idle** — quiet, hidden
+- ⚠️ **Error** — provider error, rate limit, crash
+- ◯ **Idle** — hidden
 
-Works on **any Mac with macOS 14+**. MacBook Pros with a hardware notch
-get the full Dynamic-Island-style pill; other Macs fall back to the
-menu-bar indicator.
+Works on **any Mac with macOS 14+**. MacBooks with a hardware notch get
+the full Dynamic Island pill; other Macs get the menu-bar indicator.
 
 ---
 
 ## Features
 
-- **Notch-aligned Dynamic Island pill** — sized to the hardware notch
-  silhouette; rendered via `clipShape(NotchShape(...))` on a SwiftUI
-  host view.
-- **Click-through passthrough** — `NSPanel` covers the upper half of
-  the screen, but the hosting view's `hitTest` override returns `nil`
-  for points outside the pill, so menu-bar / desktop clicks fall
-  through.
-- **Scroll-wheel peek** — scrolling anywhere in the upper half of the
-  screen briefly expands the pill; it auto-collapses 1.6 s after the
-  last event.
-- **Hover to keep visible** — hover the pill and it stays expanded
-  until you move away.
+- **Notch-hugging Dynamic Island pill** — sized to the hardware notch,
+  rendered via `.mask(NotchShape(...))` for both visual and hit-test
+  clipping. Clicks outside the pill pass through automatically.
 - **Permission bubbles** — when opencode asks, the card auto-expands
   with real **Allow / Always / Deny** buttons. Click, or use ⌘⇧A /
   ⌘⇧D from anywhere.
+- **Scroll-wheel peek** — scrolling near the top of the screen briefly
+  expands the pill; auto-collapses 1.6 s after the last event.
+- **Hover to keep visible** — hover the pill and it stays expanded.
 - **Todo progress** — `n / m done` bar inside the card.
-- **Recent tool history** — the last three tool calls.
+- **Recent tool history** — last three tool calls.
 - **Six live states** — `idle`, `thinking`, `working`, `waiting`,
   `done`, `error`.
 - **Adaptive menu-bar icon** — symbol changes per state.
-- **Global hotkeys** — ⌘⇧E toggle card · ⌘⇧A approve · ⌘⇧D deny ·
-  ⌘⇧T test bubble · ESC dismiss.
+- **Global hotkeys** — ⌘⇧E toggle · ⌘⇧A approve · ⌘⇧D deny ·
+  ⌘⇧T test · ESC dismiss.
 - **Menu-bar fallback** — automatically used on iMacs, Mac Minis, and
   older MacBooks.
-- **Auto-quit when idle** — quits itself 60 s after the last activity.
+- **Auto-quit when idle** — exits 60 s after last activity.
 - **Single-instance lock** — second launches defer to the live process.
-- **User config** — `~/.config/openisland/config.json` for sizes,
-  sounds, timeouts, hot-reloaded every 4 s.
+- **User config** — `~/.config/openisland/config.json`, hot-reloaded.
 
 ---
 
@@ -100,15 +90,16 @@ menu-bar indicator.
 │  OpenIsland.app                                                  │
 │  ┌────────────────────────────────────────────┐                │
 │  │ NSPanel  (.screenSaver level)                │                │
-│  │   half-screen × half-screen, top-anchored  │                │
+│  │   half-screen canvas, top-anchored          │                │
 │  │  ┌────────────────────────────────────────┐ │                │
 │  │  │ SwiftUI  IslandRootView                  │ │                │
 │  │  │ ┌──────────────────────────────────────┐ │                │
-│  │  │ │ NotchShape-masked pill + card         │ │                │
+│  │  │ │ NotchShape .mask — pill + card        │ │                │
 │  │  │ │   · compact pill  (always visible)    │ │                │
 │  │  │ │   · header row, permission buttons,   │ │                │
 │  │  │ │     progress strip, history           │ │                │
-│  │  │ │   · hitTest: pass-through outside pill │ │                │
+│  │  │ │   · .mask clips hit-test too:         │ │                │
+│  │  │ │     clicks outside pill pass through  │ │                │
 │  │  │ └──────────────────────────────────────┘ │                │
 │  │  └────────────────────────────────────────┘ │                │
 │  └────────────────────────────────────────────┘                │
@@ -118,14 +109,14 @@ menu-bar indicator.
 ```
 
 UI architecture inspired by
-[DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit) and
+[DynamicNotchKit](https://github.com/mrkai77/DynamicNotchKit) and
 [DynamicNotch](https://github.com/jackson-storm/DynamicNotch).
 
 ---
 
 ## Installation
 
-### One-shot (build + install everything)
+### One-shot (build + install)
 
 ```bash
 git clone https://github.com/NosytLabs/open-island.git
@@ -133,35 +124,27 @@ cd open-island
 ./scripts/install.sh
 ```
 
-This will:
-
-1. Build the release binary with `swift build -c release`.
-2. Bundle it as `OpenIsland.app` and copy to `~/Applications/`.
-3. Install the opencode plugin to
-   `~/.config/opencode/plugins/open-island/`.
-4. Register the plugin in `~/.config/opencode/opencode.json`
-   (idempotent, using `jq` if available).
+This builds the release binary, bundles it as `OpenIsland.app` in
+`~/Applications/`, installs the opencode plugin, and registers it in
+`~/.config/opencode/opencode.json`.
 
 ### Prerequisites
 
-| Tool         | Version | Install                                          |
-|--------------|---------|--------------------------------------------------|
-| macOS        | 14.0+   | Sonoma or later                                  |
-| Xcode CLT    | latest  | `xcode-select --install`                         |
-| opencode     | ≥ 1.17  | [opencode.ai](https://opencode.ai)               |
-| Node.js      | 18+     | only needed if you're hacking on the plugin      |
-| `jq`         | latest  | for auto-registering plugin in `opencode.json` (optional) |
+| Tool | Version | Install |
+|---|---|---|
+| macOS | 14.0+ | Sonoma or later |
+| Xcode CLT | latest | `xcode-select --install` |
+| opencode | ≥ 1.17 | [opencode.ai](https://opencode.ai) |
+| Node.js | 18+ | only for plugin development |
+| `jq` | latest | optional, for auto-registering plugin |
 
-### Manual alternative
+### Manual install
 
-If you'd rather not run the installer:
-
-1. Download the latest release from [Releases](../../releases).
+1. Download the latest [Release](../../releases).
 2. Drag `OpenIsland.app` into `~/Applications/`.
-3. Open it once (right-click → Open the first time, to grant the
-   unsigned-app bypass).
-4. Copy `plugin/index.js` somewhere opencode can reach (e.g.
-   `~/.config/opencode/plugins/open-island/`).
+3. Right-click → Open the first time (unsigned-app bypass).
+4. Copy `plugin/index.js` to
+   `~/.config/opencode/plugins/open-island/`.
 5. Add to `~/.config/opencode/opencode.json`:
    ```json
    { "plugin": [ "~/.config/opencode/plugins/open-island/index.js" ] }
@@ -171,11 +154,9 @@ If you'd rather not run the installer:
 
 ```bash
 cd open-island
+git pull
 ./scripts/install.sh
 ```
-
-Re-running is safe — the installer overwrites the old binary + plugin
-and dedupes the plugin entry in `opencode.json`.
 
 ### Uninstalling
 
@@ -183,103 +164,96 @@ and dedupes the plugin entry in `opencode.json`.
 ./scripts/uninstall.sh
 ```
 
-Removes the app bundle, the plugin directory, and the plugin entry
-from `opencode.json`. Your `state.json` is preserved.
+Removes the app bundle, plugin directory, and plugin entry.
+`state.json` is preserved.
 
 ---
 
 ## Usage
 
-After install:
-
 ```bash
 open ~/Applications/OpenIsland.app
 ```
 
-You'll see a Dynamic Island pill appear at the top centre of the screen
-(or, on non-notched Macs, a menu-bar icon). Run opencode anywhere on
-your Mac — the pill reflects the agent's activity immediately.
+A Dynamic Island pill appears at the top centre of the screen (or a
+menu-bar icon on non-notched Macs). Run opencode anywhere — the pill
+reflects activity immediately.
 
 ### Interactions
 
-| Action                        | Effect                                                |
-|-------------------------------|-------------------------------------------------------|
-| **Scroll** over the upper half | Briefly expands the card. Auto-collapses 1.6 s later.  |
-| **Click** the pill             | Toggles the card open / pinned.                        |
-| **Hover** the pill             | Keeps it expanded while you're over it.                |
-| **ESC** while expanded         | Dismisses the card.                                   |
-| **⌘⇧E**                       | Toggle expanded card globally.                         |
-| **⌘⇧A**                       | Approve the pending permission.                        |
-| **⌘⇧D**                       | Deny the pending permission.                           |
-| **⌘⇧T**                       | Inject a synthetic permission (demo).                  |
-| Right-click menu-bar icon      | Test indicator, reveal state/config, quit.            |
+| Action | Effect |
+|---|---|
+| **Scroll** near top | Briefly expands card. Auto-collapses 1.6 s later. |
+| **Click** the pill | Toggles card open / pinned. |
+| **Hover** the pill | Keeps expanded while you're over it. |
+| **ESC** while expanded | Dismisses the card. |
+| **⌘⇧E** | Toggle expanded card globally. |
+| **⌘⇧A** | Approve the pending permission. |
+| **⌘⇧D** | Deny the pending permission. |
+| **⌘⇧T** | Inject a synthetic permission (demo). |
+| Right-click menu icon | Test indicator, reveal state/config, quit. |
 
 ### Permission flow
 
 1. opencode raises a permission request.
-2. The opencode plugin writes `state.json` with
-   `pendingPermission: { id, tool, label, … }`.
-3. The pill pops a real **Allow / Always / Deny** card.
+2. The plugin writes `state.json` with `pendingPermission: { id, tool, … }`.
+3. The pill pops an **Allow / Always / Deny** card.
 4. You click a button (or hit ⌘⇧A / ⌘⇧D).
 5. The app writes `permission.replied.json`.
-6. The plugin reads it, calls opencode's reply API, deletes the file,
-   and emits `permission.replied`. The pill collapses.
+6. The plugin reads it, calls opencode's reply API, and the pill
+   collapses.
 
 ---
 
 ## Configuration
 
-OpenIsland ships with sensible defaults. Create
-`~/.config/openisland/config.json` to tweak behaviour without
-rebuilding:
+Create `~/.config/openisland/config.json` to customise behaviour.
+Missing fields use defaults; unknown fields are ignored. The app
+reloads every ~4 s — no restart needed.
 
 ```json
 {
   "pollIntervalMs": 500,
   "sounds": {
-    "enabled":      true,
-    "attention":    "Pop",
-    "done":         "Glass",
-    "error":        "Basso",
-    "permission":   "Submarine",
+    "enabled": true,
+    "attention": "Pop",
+    "done": "Glass",
+    "error": "Basso",
+    "permission": "Submarine",
     "minDurationSec": 0
   },
-  "autoQuitSeconds":       60,
-  "launchGraceSeconds":    5,
-  "expandedCardWidth":     340,
-  "yOffset":               0,
+  "autoQuitSeconds": 60,
+  "launchGraceSeconds": 5,
+  "expandedCardWidth": 340,
+  "yOffset": 0,
   "showPermissionButtons": true,
-  "soundOnPermission":     true
+  "soundOnPermission": true
 }
 ```
 
-| Setting                   | Default        | Notes                                                       |
-|---------------------------|----------------|-------------------------------------------------------------|
-| `pollIntervalMs`          | `500`          | How often the app polls `state.json`. Min 100 ms in practice. |
-| `sounds.enabled`          | `true`         | Master switch.                                              |
-| `sounds.attention`        | `"Pop"`        | Played when state goes to `waiting`.                         |
-| `sounds.done`             | `"Glass"`      | Played when state goes to `done`.                            |
-| `sounds.error`            | `"Basso"`      | Played when state goes to `error`.                           |
-| `sounds.permission`       | `"Submarine"`  | Played when a new `pendingPermission` arrives.               |
-| `sounds.minDurationSec`   | `0`            | Skip the `done` sound when the task ran for less than this. |
-| `autoQuitSeconds`         | `60`           | Quit N seconds after last activity.                          |
-| `launchGraceSeconds`      | `5`            | Don't quit for N seconds after launch, regardless.          |
-| `expandedCardWidth`       | `340`          | Expanded card width in points (max).                         |
-| `yOffset`                 | `0`            | Pixels to shift the pill away from the screen top.           |
-| `showPermissionButtons`   | `true`         | Show Allow / Always / Deny in the expanded card.             |
-| `soundOnPermission`       | `true`         | Play `sounds.permission` on each new pending permission.     |
-
-Any missing field → built-in default. Any unknown field → ignored. So
-a one-field `{"pollIntervalMs": 1000}` works. The app reloads the
-file every ~4 s, so edits apply without restarting.
+| Setting | Default | Notes |
+|---|---|---|
+| `pollIntervalMs` | `500` | State file poll interval. Min 100 ms. |
+| `sounds.enabled` | `true` | Master switch. |
+| `sounds.attention` | `"Pop"` | Played on `waiting` state. |
+| `sounds.done` | `"Glass"` | Played on `done` state. |
+| `sounds.error` | `"Basso"` | Played on `error` state. |
+| `sounds.permission` | `"Submarine"` | Played on new `pendingPermission`. |
+| `sounds.minDurationSec` | `0` | Skip `done` sound for short tasks. |
+| `autoQuitSeconds` | `60` | Quit after N seconds of inactivity. |
+| `launchGraceSeconds` | `5` | Don't quit for N seconds after launch. |
+| `expandedCardWidth` | `340` | Max expanded card width in points. |
+| `yOffset` | `0` | Shift pill away from screen top. |
+| `showPermissionButtons` | `true` | Show Allow / Always / Deny. |
+| `soundOnPermission` | `true` | Play sound on new permission. |
 
 ---
 
 ## Building from source
 
 ```bash
-swift build -c release        # .build/release/OpenIsland  (~750 KB)
-./scripts/install.sh          # bundles as OpenIsland.app, copies to ~/Applications
+swift build -c release        # ~750 KB binary
+./scripts/install.sh          # bundles as .app, installs to ~/Applications
 ./scripts/test.sh             # 36 Swift tests
 node Tests/plugin.test.js     # 35 plugin tests (Node 18+)
 ```
@@ -287,11 +261,11 @@ node Tests/plugin.test.js     # 35 plugin tests (Node 18+)
 Regenerate the app icon:
 
 ```bash
-./scripts/make-icon.sh         # produces dist/AppIcon.icns + iconset
+./scripts/make-icon.sh        # produces AppIcon.icns + iconset
 ```
 
-The package is plain Swift Package Manager — opens in Xcode
-(`open Package.swift`) or any text editor. No `.xcodeproj` to maintain.
+Plain Swift Package Manager — opens in Xcode (`open Package.swift`) or
+any editor. No `.xcodeproj` needed.
 
 ---
 
@@ -316,11 +290,9 @@ open-island/
 │       ├── IslandModel.swift     — @ObservableObject view-model
 │       ├── IslandRootView.swift  — compact pill + expanded card UI
 │       ├── MenuBarView.swift     — NSStatusItem + menu
-│       ├── NotchPanel.swift      — borderless NSPanel
+│       ├── NotchPanel.swift      — borderless NSPanel (.screenSaver)
 │       ├── NotchWindowController.swift
-│       │                          — half-screen canvas + pill rect
-│       ├── NotchScrollView.swift — NSHostingView subclass with hitTest
-│       │                          click-through + scroll/hover debounce
+│       │                          — half-screen canvas + lifecycle
 │       ├── NotchShape.swift      — animatable pill silhouette (Shape)
 │       ├── NSScreen+Notch.swift  — notch detection, half-screen canvas
 │       ├── Elapsed.swift         — M:SS formatter (capped at 99:59+)
@@ -333,98 +305,69 @@ open-island/
 │   ├── build.sh                  — build the .app
 │   ├── install.sh                — build + install + register
 │   ├── uninstall.sh              — remove everything
-│   ├── make-icon.sh              — render docs/icon.svg → AppIcon.icns
+│   ├── make-icon.sh              — render icon.svg → AppIcon.icns
 │   ├── inspect.sh                — show live state + app health
 │   └── test.sh                   — run Swift tests
 ├── Tests/
 │   ├── TestRunner.swift          — 36 IslandCore tests
 │   └── plugin.test.js            — 35 plugin tests
 └── docs/
-    └── icon.svg                  — app icon source (rendered at all sizes)
+    └── icon.svg                  — app icon source
 ```
 
 ---
 
 ## Compatibility
 
-### opencode
+**opencode** — Verified on ≥ 1.17 (`@opencode-ai/plugin` SDK). Events
+consumed: `session.status`, `session.error`, `session.idle`,
+`session.compacted`, `tool.execute.before`, `tool.execute.after`,
+`permission.ask`, `permission.replied`, `todo.updated`,
+`message.updated`, `file.edited`.
 
-- Verified on opencode ≥ 1.17 (`@opencode-ai/plugin` SDK).
-- Events consumed: `session.status`, `session.error`, `session.idle`,
-  `session.compacted`, `tool.execute.before`, `tool.execute.after`,
-  `permission.ask`, `permission.replied`, `todo.updated`,
-  `message.updated`, `file.edited`.
+**Other agents** — Any process that writes the JSON shape works. Example:
+a shell script that writes `{"state":"working","tool":"ci"}`.
 
-### Other agents
-
-Any process that writes the JSON shape documented above works. Example:
-a shell script that watches a CI job and writes
-`{"state":"working","tool":"ci"}`.
-
-### macOS
-
-- Requires 14.0 (Sonoma) or later.
-- Built on Apple Silicon; runs on Intel Macs as well.
+**macOS** — Requires 14.0 (Sonoma) or later. Apple Silicon native;
+Intel Macs supported.
 
 ---
 
 ## Troubleshooting
 
-**macOS says "OpenIsland.app is damaged and can't be opened."** The app
-isn't signed with an Apple Developer ID. Bypass it once with
-`xattr -d com.apple.quarantine ~/Applications/OpenIsland.app`, or open
-from Finder via right-click → Open → Open. macOS remembers.
+**"OpenIsland.app is damaged and can't be opened"** — Unsigned binary.
+Bypass with `xattr -d com.apple.quarantine ~/Applications/OpenIsland.app`,
+or right-click → Open → Open from Finder.
 
-**Pill never appears.** Check Console.app for OpenIsland errors. Most
-common cause is a stale PID file — delete
-`~/.config/openisland/app.pid` and relaunch.
+**Pill never appears** — Check Console.app for OpenIsland errors. Most
+common cause: stale PID file. Delete `~/.config/openisland/app.pid` and
+relaunch.
 
-**Pill stays on `idle` even while opencode is busy.** Make sure:
+**Pill stays idle while opencode is busy** — Verify:
+1. opencode is running a session.
+2. Plugin is registered: `jq '.plugin' ~/.config/opencode/opencode.json`
+3. `~/.config/openisland/state.json` has content.
+4. Restart opencode after editing `opencode.json`.
 
-1. opencode is actually running a session.
-2. The plugin is registered in `~/.config/opencode/opencode.json` under
-   the `plugin` key:
-   ```bash
-   jq '.plugin' ~/.config/opencode/opencode.json
-   ```
-3. Look at `~/.config/openisland/state.json` directly — if it's empty
-   or stale, opencode isn't loading the plugin.
-4. Restart opencode after editing `opencode.json` so it picks up the
-   new plugin list.
+**Pill doesn't fit the notch** — Virtualised macOS (QEMU/UTM) may
+report incorrect `safeAreaInsets`. The app falls back to menu-bar
+height. Set `"expandedCardWidth": 220` in config to force narrower.
 
-**Pill doesn't fit the notch.** Some virtualised macOS environments
-(QEMU/UTM, nested VMs) report incorrect `safeAreaInsets`. The app falls
-back to the menu-bar height as the notch height in that case. Also
-check `~/.config/openisland/config.json` — set
-`"expandedCardWidth": 220` to force a narrower card.
+**Permission buttons don't appear** — Check `config.json` has
+`"showPermissionButtons": true` and the plugin emits the
+`pendingPermission` block.
 
-**Permission buttons don't appear.** Ensure `config.json` has
-`"showPermissionButtons": true` (the default). Also check that the
-opencode plugin is emitting the `pendingPermission` block in
-`state.json`.
+**Two instances fighting** — The single-instance lock prevents this.
+If both are running, `kill` the older one.
 
-**Two OpenIsland instances fight each other.** The single-instance
-lock stops the second one. If for some reason both are running,
-`kill` the older one — its PID file will be reclaimed.
-
-**Want to see logs.** Open Console.app and filter by `OpenIsland`.
-
-**Click the pill does nothing.** Make sure the pill itself is visible
-(compile errors break the SwiftUI hierarchy). Click on the visible
-pill shape — the rest of the half-screen panel is transparent and
-click-through.
-
-**Nothing happens after install.** Run `./scripts/inspect.sh`. It will
-tell you whether the app is running, whether the plugin is registered,
-and show you the live `state.json` (if any).
+**Want logs** — Open Console.app, filter by `OpenIsland`.
 
 ---
 
 ## Contributing
 
-Issues and PRs are welcome. The codebase is intentionally tiny — well
-under 2,000 lines of Swift + 250 lines of JS — so onboarding is fast.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow + commit style.
+Issues and PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for
+workflow and commit style.
 
 ---
 

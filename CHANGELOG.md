@@ -9,13 +9,13 @@ First stable release.
 
 ### Highlights
 
-- Real Dynamic Island at your MacBook notch — sized to the hardware,
-  rendered as a SwiftUI `NotchShape`, click-through outside the pill via
-  `hitTest` override.
+- Dynamic Island at your MacBook notch — sized to the hardware notch,
+  rendered via `.mask(NotchShape(...))` which clips both visuals and
+  hit-testing. Clicks outside the pill pass through automatically.
 - Permission bubbles: when [opencode](https://opencode.ai) asks, the pill
   pops a real **Deny / Allow / Always** row. Click, or use ⌘⇧A / ⌘⇧D
   from anywhere.
-- Scroll over the upper half of the screen expands the pill for a quick
+- Scroll near the top of the screen briefly expands the pill for a quick
   peek; hover on the pill keeps it visible; ESC / click-outside collapse.
 - Todo progress strip and tool-call history in the expanded card.
 - Adaptive menu-bar icon on iMacs, Mac Minis, and external monitors.
@@ -25,21 +25,22 @@ First stable release.
 
 ### Architecture
 
-The bin is a Swift Package Manager project: `IslandCore` (pure-Foundation
+The app is a Swift Package Manager project: `IslandCore` (pure-Foundation
 models) plus `OpenIsland` (the executable target). The macOS app is a
-single SwiftUI `NSHostingView` living inside a borderless, `screenSaver`
-level `NSPanel` that sits on the **upper half** of the main screen. The
-visible pill silhouette is rendered via a `clipShape(NotchShape(...))`
-and hit-test is overridden to return `nil` for points outside the pill
-rect, so click-through to the menu bar and desktop is preserved.
+single SwiftUI `NSHostingView` living inside a borderless,
+`.screenSaver`-level `NSPanel` that sits on the **upper half** of the
+main screen. The visible pill silhouette is rendered via
+`.mask(NotchShape(...))` — this clips both the visual rendering and the
+hit-test region, so clicks outside the pill shape automatically pass
+through to the menu bar and desktop.
 
-The half-screen canvas is the DynamicNotchKit pattern — it lets scroll
-events fire anywhere in the upper half of the display (not just over the
-32pt pill silhouette) and lets SwiftUI morph the pill ↔ card shape
-inside the canvas without ever resizing the window.
+The half-screen canvas is the [DynamicNotchKit](https://github.com/mrkai77/DynamicNotchKit)
+pattern — it lets scroll events fire anywhere in the upper half of the
+display (not just over the 32pt pill silhouette) and lets SwiftUI morph
+the pill ↔ card shape inside the canvas without resizing the window.
 
 ### Credits
 
 UI architecture inspired by
-[DynamicNotchKit](https://github.com/MrKai77/DynamicNotchKit) and
+[DynamicNotchKit](https://github.com/mrkai77/DynamicNotchKit) and
 [DynamicNotch](https://github.com/jackson-storm/DynamicNotch).
