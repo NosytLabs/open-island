@@ -79,6 +79,11 @@ struct IslandRootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             .animation(.smooth, value: isHidden)
+            // THIS IS THE CRITICAL FIX — DynamicNotchKit's NotchContentView
+            // wraps everything in this frame. Without it, SwiftUI doesn't
+            // fill the NSHostingView and the content isn't anchored to the
+            // top of the half-screen canvas (where the notch is).
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     // MARK: - Notch content (DynamicNotchKit NotchView.notchContent)
