@@ -63,18 +63,7 @@ public struct HistoryEntry: Codable, Sendable, Equatable {
 		self.duration = duration
 	}
 
-	/// Tool-agnostic SF Symbol fallback. Specific tools get better icons
-	/// via `ToolIcon.symbol(for:)`.
-	public var symbolFallback: String {
-		switch tool.lowercased() {
-		case "edit", "write", "patch":    return "pencil"
-		case "read", "glob", "grep":      return "doc.text"
-		case "bash", "shell", "exec":     return "terminal"
-		case "fetch", "webfetch":         return "globe"
-		case "task":                      return "person.crop.circle.badge.checkmark"
-		default:                          return "hammer"
-		}
-	}
+
 }
 
 /// A pending permission request — the plugin writes this when
@@ -89,23 +78,23 @@ public struct PendingPermission: Codable, Sendable, Equatable {
 	public var tool: String
 	/// Free-form context — file path, command, etc.
 	public var label: String
-	/// Subagent / session ID for traceability.
-	public var sessionID: String
-	/// ISO date string of when the request was issued.
-	public var requestedAt: String
-
-	public init(
-		id: String,
-		tool: String,
-		label: String,
-		sessionID: String = "",
-		requestedAt: String = ""
-	) {
+	public init(id: String, tool: String, label: String) {
 		self.id = id
 		self.tool = tool
 		self.label = label
-		self.sessionID = sessionID
-		self.requestedAt = requestedAt
+	}
+
+	private enum CodingKeys: String, CodingKey {
+		case id, tool, label
+	}
+
+	/// Tolerant decoder — ignores unknown keys (e.g. `sessionID`,
+	/// `requestedAt` written by older plugin versions).
+	public init(from decoder: Decoder) throws {
+		let c = try decoder.container(keyedBy: CodingKeys.self)
+		self.id    = (try? c.decode(String.self, forKey: .id))    ?? ""
+		self.tool  = (try? c.decode(String.self, forKey: .tool))  ?? ""
+		self.label = (try? c.decode(String.self, forKey: .label)) ?? ""
 	}
 }
 
@@ -222,9 +211,14 @@ public struct StateFile: Codable, Sendable, Equatable {
 public enum IslandPaths {
 	/// `~/.config/openisland` — both plugin and app use this.
 	/// `ISLAND_STATE_DIR` overrides for tests / portable installs.
+	/// `XDG_CONFIG_HOME` overrides the `~/.config` base (matches plugin).
 	public static var supportDir: URL {
 		if let p = ProcessInfo.processInfo.environment["ISLAND_STATE_DIR"], !p.isEmpty {
 			return URL(fileURLWithPath: p, isDirectory: true)
+		}
+		if let xdg = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"], !xdg.isEmpty {
+			return URL(fileURLWithPath: xdg, isDirectory: true)
+				.appendingPathComponent("openisland", isDirectory: true)
 		}
 		return FileManager.default.homeDirectoryForCurrentUser
 			.appendingPathComponent(".config/openisland", isDirectory: true)
@@ -256,15 +250,8 @@ public struct AppConfig: Codable, Sendable, Equatable {
 	public var sounds: Sounds
 	public var autoQuitSeconds: Int
 	public var launchGraceSeconds: Int
-	public var historyLimit: Int
-	/// Pill width in points (override the auto-fit notch width).
-	/// Default 0 = use the actual notch width (recommended).
-	public var pillWidthOverride: Int
 	/// Expanded card width in points.
 	public var expandedCardWidth: Int
-	/// Position offset on the Y axis from the screen top (in points).
-	/// Default 0 = flush against the notch.
-	public var yOffset: Int
 	/// When true, Approve / Deny buttons show in the expanded card while a
 	/// permission is pending.
 	public var showPermissionButtons: Bool
@@ -303,10 +290,7 @@ public struct AppConfig: Codable, Sendable, Equatable {
 		sounds: Sounds = .init(),
 		autoQuitSeconds: Int = 60,
 		launchGraceSeconds: Int = 5,
-		historyLimit: Int = 10,
-		pillWidthOverride: Int = 0,
 		expandedCardWidth: Int = 220,
-		yOffset: Int = 0,
 		showPermissionButtons: Bool = true,
 		soundOnPermission: Bool = true
 	) {
@@ -314,10 +298,7 @@ public struct AppConfig: Codable, Sendable, Equatable {
 		self.sounds = sounds
 		self.autoQuitSeconds = autoQuitSeconds
 		self.launchGraceSeconds = launchGraceSeconds
-		self.historyLimit = historyLimit
-		self.pillWidthOverride = pillWidthOverride
 		self.expandedCardWidth = expandedCardWidth
-		self.yOffset = yOffset
 		self.showPermissionButtons = showPermissionButtons
 		self.soundOnPermission = soundOnPermission
 	}
@@ -342,10 +323,7 @@ public struct AppConfig: Codable, Sendable, Equatable {
 		let poll    = (raw["pollIntervalMs"]?.intValue).map { Int($0) } ?? Self.default.pollIntervalMs
 		let autoQ   = (raw["autoQuitSeconds"]?.intValue).map { Int($0) } ?? Self.default.autoQuitSeconds
 		let grace   = (raw["launchGraceSeconds"]?.intValue).map { Int($0) } ?? Self.default.launchGraceSeconds
-		let hLimit  = (raw["historyLimit"]?.intValue).map { Int($0) } ?? Self.default.historyLimit
-		let pillW   = (raw["pillWidthOverride"]?.intValue).map { Int($0) } ?? Self.default.pillWidthOverride
 		let cardW   = (raw["expandedCardWidth"]?.intValue).map { Int($0) } ?? Self.default.expandedCardWidth
-		let yOff    = (raw["yOffset"]?.intValue).map { Int($0) } ?? Self.default.yOffset
 		let showBt  = raw["showPermissionButtons"]?.boolValue ?? Self.default.showPermissionButtons
 		let sndPerm = raw["soundOnPermission"]?.boolValue ?? Self.default.soundOnPermission
 
@@ -363,10 +341,7 @@ public struct AppConfig: Codable, Sendable, Equatable {
 			sounds: sounds,
 			autoQuitSeconds: autoQ,
 			launchGraceSeconds: grace,
-			historyLimit: hLimit,
-			pillWidthOverride: pillW,
 			expandedCardWidth: cardW,
-			yOffset: yOff,
 			showPermissionButtons: showBt,
 			soundOnPermission: sndPerm
 		)
@@ -401,11 +376,10 @@ public struct PermissionReply: Codable, Sendable {
 /// inside `AppConfig.from(_:)` — if it grows, swap in a real AnyCodable
 /// library.
 fileprivate enum AnyCodableValue {
-	case string(String), int(Int), double(Double), bool(Bool), object([String: AnyCodableValue]), null
+	case string(String), int(Int), bool(Bool), object([String: AnyCodableValue]), null
 
 	var stringValue: String? { if case .string(let s) = self { return s } else { return nil } }
 	var intValue:    Int?    { if case .int(let i)    = self { return i } else { return nil } }
-	var doubleValue: Double? { if case .double(let d) = self { return d } else { return nil } }
 	var boolValue:   Bool?   { if case .bool(let b)   = self { return b } else { return nil } }
 	var objectValue: [String: AnyCodableValue]? {
 		if case .object(let o) = self { return o } else { return nil } }
@@ -417,7 +391,6 @@ extension AnyCodableValue: Decodable {
 		if c.decodeNil() { self = .null; return }
 		if let v = try? c.decode(Bool.self)   { self = .bool(v);   return }
 		if let v = try? c.decode(Int.self)    { self = .int(v);    return }
-		if let v = try? c.decode(Double.self) { self = .double(v); return }
 		if let v = try? c.decode(String.self) { self = .string(v); return }
 		if let v = try? c.decode([String: AnyCodableValue].self) { self = .object(v); return }
 		self = .null

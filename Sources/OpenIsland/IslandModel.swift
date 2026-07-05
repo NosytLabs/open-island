@@ -22,29 +22,19 @@ final class IslandModel: ObservableObject {
 	/// edit `~/.config/openisland/config.json` without restarting).
 	@Published var config: AppConfig = .load()
 
-	/// Most recent file signature — used so we don't republish identical state.
-	private var lastSig: String = ""
+	/// Most recent state — used so we don't republish identical state.
+	/// StateFile is Equatable, so we compare directly instead of building
+	/// a manual string signature.
+	private var lastState: StateFile = .empty
 
 	/// Pull the latest file content and republish if it changed.
 	/// Returns whether anything was published.
 	@discardableResult
 	func refresh() -> Bool {
 		let next = StateStore.read()
-		let sig = signature(of: next)
-		guard sig != lastSig else { return false }
-		lastSig = sig
+		guard next != lastState else { return false }
+		lastState = next
 		state = next
 		return true
-	}
-
-	/// A compact signature so we can skip no-op updates without hashing.
-	/// Bump this when adding/removing a `StateFile` field.
-	private func signature(of s: StateFile) -> String {
-		let historyCount = s.history.count
-		let lastTool = s.history.first?.tool ?? ""
-		let lastLabel = s.history.first?.label ?? ""
-		let todoSummary = s.todoSummary.map { "\($0.done)/\($0.total)" } ?? "-"
-		let perm = s.pendingPermission?.id ?? "-"
-		return "\(s.state.rawValue)|\(s.tool)|\(s.label)|\(s.startedAt)|\(s.forceExpand)|\(historyCount)|\(lastTool)|\(lastLabel)|\(todoSummary)|\(perm)"
 	}
 }

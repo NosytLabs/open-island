@@ -21,15 +21,8 @@ enum Theme {
     /// Display and still leaves room for the menu bar.
     static let expandedCardWidth: CGFloat = 340
 
-    /// Minimum card width — must be at least as wide as the pill so the
-    /// silhouette doesn't visually disconnect.
-    static let minCardWidth: CGFloat = 240
-
     /// Inner padding inside the expanded card.
     static let expandedSafeAreaInset: CGFloat = 14
-
-    /// Compact content inset from the notch silhouette edge.
-    static let compactContentInset: CGFloat = 12
 
     // MARK: - Corner Radii (animated via NotchShape's AnimatablePair)
 
@@ -46,30 +39,10 @@ enum Theme {
     /// Bottom corner radius when expanded — card silhouette.
     static let expandedBottomRadius: CGFloat = 20
 
-    // MARK: - Screen Scale
-
-    /// DynamicNotchKit scales relative to screen width:
-    /// `scale = screenWidth / 1440`. Keeps the notch looking proportional
-    /// across 14" MBP, 16" MBP, and Studio Display.
-    static let referenceScreenWidth: CGFloat = 1440
-
-    static func scaleFactor(for screen: NSScreen) -> CGFloat {
-        screen.frame.width / referenceScreenWidth
-    }
-
     // MARK: - Animations
 
     /// State spring — used for visibility / hover changes.
     static let stateSpring = Animation.spring(duration: 0.4, bounce: 0.10)
-
-    /// Quick spring for hover effects.
-    static let hoverSpring = Animation.spring(duration: 0.22, bounce: 0.15)
-
-    /// Spring for the mask shape morphing (compact → expanded).
-    static let morphSpring = Animation.spring(duration: 0.38, bounce: 0.12)
-
-    /// Scale factor applied to the pill on hover.
-    static let hoverScale: CGFloat = 1.05
 
     // MARK: - Visibility Timings
 
@@ -94,9 +67,9 @@ enum Theme {
     // Permission button tints — forced semantic colors, regardless of the
     // pill's state tint. Apple-style: red for deny, green for allow,
     // purple for "always".
-    static let permissionDenyTint:   NSColor = NSColor(calibratedRed: 1.00, green: 0.42, blue: 0.42, alpha: 1) // systemRed-ish
-    static let permissionAllowTint:  NSColor = NSColor(calibratedRed: 0.30, green: 0.85, blue: 0.50, alpha: 1) // systemGreen-ish
-    static let permissionAlwaysTint: NSColor = NSColor(calibratedRed: 0.49, green: 0.42, blue: 0.96, alpha: 1) // systemIndigo-ish
+    static let permissionDenyTint:   NSColor = .systemRed
+    static let permissionAllowTint:  NSColor = .systemGreen
+    static let permissionAlwaysTint: NSColor = .systemIndigo
 
     /// Tool name → SF Symbol for the pill icon.
     static func toolSymbol(_ tool: String) -> String {

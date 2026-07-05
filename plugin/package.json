@@ -1,6 +1,6 @@
 {
 	"name": "open-island",
-	"version": "1.1.0",
+	"version": "1.0.0",
 	"description": "opencode plugin that writes the agent's current status to ~/.config/openisland/state.json so the OpenIsland macOS notch indicator can render it.",
 	"type": "module",
 	"main": "index.js",

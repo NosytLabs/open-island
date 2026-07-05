@@ -270,9 +270,7 @@ test("AppConfig.default has sensible values") {
     try eq(cfg.sounds.minDurationSec, 0)
     try eq(cfg.autoQuitSeconds, 60)
     try eq(cfg.launchGraceSeconds, 5)
-    try eq(cfg.pillWidthOverride, 0)
     try eq(cfg.expandedCardWidth, 220)
-    try eq(cfg.yOffset, 0)
     try eq(cfg.showPermissionButtons, true)
     try eq(cfg.soundOnPermission, true)
 }
@@ -305,9 +303,7 @@ test("AppConfig.load round-trips a written file") {
         sounds: .init(enabled: false, attention: "Tink", done: "Ping", error: "Funk", permission: "Hero"),
         autoQuitSeconds: 30,
         launchGraceSeconds: 10,
-        pillWidthOverride: 200,
         expandedCardWidth: 280,
-        yOffset: -2,
         showPermissionButtons: false,
         soundOnPermission: false
     )
@@ -378,9 +374,7 @@ test("StateFile round-trips todos and pendingPermission") {
         pendingPermission: PendingPermission(
             id: "abc-123",
             tool: "Bash",
-            label: "swift test",
-            sessionID: "sess-1",
-            requestedAt: "2026-07-05T00:00:00Z"
+            label: "swift test"
         )
     )
     do {

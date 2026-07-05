@@ -62,7 +62,6 @@ const pending = new Map(); // callID → { tool, label, startedAt }
 // In-memory mirror of the last known state so we can update history
 // without re-reading the file. Keeps plugin writes O(1).
 let lastKnownState = null;
-let lastKnownMTime = 0;
 
 // opencode SDK client — set in the plugin entry, used for permission
 // reply forwarding and structured logging.

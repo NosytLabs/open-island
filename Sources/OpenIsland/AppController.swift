@@ -46,7 +46,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var hotKeyMonitors: [Any] = []
     private var hideWorkItem: DispatchWorkItem?
     private var lastActiveAt: Date?
-    private var launchedAt = Date()
+    private var launchedAt: Date?
     private var quitting = false
     private var pendingPermissionID: String?
     private var lastConfigReload: Date = .distantPast
@@ -65,9 +65,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         refreshAndApply()
         schedulePollTimer()
         installHotKeys()
-        observePermissionReplies()
-        observeHoverChanges()
-        observePillTaps()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -82,50 +79,10 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     // MARK: - Observers
 
-    private func observeHoverChanges() {
-        NotificationCenter.default.addObserver(
-            forName: .islandHoverChanged, object: nil, queue: .main
-        ) { [weak self] note in
-            MainActor.assumeIsolated {
-                guard let self,
-                      let info = note.userInfo,
-                      let hovering = info["hovering"] as? Bool
-                else { return }
-                self.hoverChanged(hovering)
-            }
-        }
-    }
+    // Notification bus removed — SwiftUI view calls AppController directly
+    // via closures passed through NotchWindowController.
 
-    private func observePillTaps() {
-        NotificationCenter.default.addObserver(
-            forName: .islandPillTapped, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                guard !self.model.state.isIdle else { return }
-                self.toggle()
-            }
-        }
-    }
-
-    private func observePermissionReplies() {
-        NotificationCenter.default.addObserver(
-            forName: .islandPermissionReply, object: nil, queue: .main
-        ) { [weak self] note in
-            MainActor.assumeIsolated {
-                guard let self,
-                      let info = note.userInfo,
-                      let id = info["id"] as? String,
-                      let response = info["response"] as? String
-                else { return }
-                if let pending = self.model.state.pendingPermission,
-                   pending.id != id { return }
-                self.writePermissionReply(id: id, response: response)
-            }
-        }
-    }
-
-    private func writePermissionReply(id: String, response: String) {
+    func writePermissionReply(id: String, response: String) {
         let reply = PermissionReply(id: id, response: response)
         do {
             try FileManager.default.createDirectory(
@@ -158,11 +115,9 @@ final class AppController: NSObject, NSApplicationDelegate {
             lastConfigReload = now
             let newCfg = AppConfig.load()
             if newCfg.pollIntervalMs != config.pollIntervalMs {
-                config = newCfg
                 schedulePollTimer()
-            } else {
-                config = newCfg
             }
+            config = newCfg
         }
         model.config = config
         let s = model.state
@@ -227,7 +182,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func commitVisibility(_ next: IslandVisibility) {
         guard next != model.visibility else { return }
         model.visibility = next
-        windowController.apply()
         if next == .expanded && userPinned {
             installClickAwayMonitor()
         } else if next != .expanded {
@@ -390,12 +344,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
     }
 
-    func alwaysAllowPendingPermission() {
-        if let pending = model.state.pendingPermission {
-            writePermissionReply(id: pending.id, response: PermissionReply.responseAlways)
-        }
-    }
-
     // MARK: - Global hotkeys
 
     private func installHotKeys() {
@@ -463,7 +411,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             lastActiveAt = now
             return
         }
-        if now.timeIntervalSince(launchedAt) < TimeInterval(config.launchGraceSeconds) { return }
+        if let launched = launchedAt, now.timeIntervalSince(launched) < TimeInterval(config.launchGraceSeconds) { return }
         if let last = lastActiveAt, now.timeIntervalSince(last) >= TimeInterval(config.autoQuitSeconds) {
             quit()
         }

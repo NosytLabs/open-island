@@ -1,46 +1,42 @@
 import SwiftUI
 import IslandCore
 
-/// Root SwiftUI view for the OpenIsland pill + expanded detail card.
+/// Root SwiftUI view — matches DynamicNotchKit's `NotchView` layout exactly.
 ///
-/// ## Layout (DynamicNotchKit pattern)
+/// ## Critical pattern
+///
+/// DynamicNotchKit uses `.background {}` + `.mask {}` (NOT `.clipShape`):
+/// - `.mask` clips both visuals AND hit-testing — clicks outside the pill
+///   pass through to desktop/menu bar automatically. No custom hitTest needed.
+/// - `.clipShape` only clips visuals, NOT hit-testing — it would block clicks.
+///
+/// ## Layout
 ///
 /// ```
-/// ZStack {                                  ← anchored to top of half-screen canvas
-///     NotchShapeMask {                      ← animated pill silhouette
-///         PillContainer {                   ← VStack, colored black
-///             CompactPillRow()               ← always shown, in the notch
-///             if isExpanded {
-///                 ExpandedCard()             ← header + (todos | perms | history)
-///             }
-///         }
-///     }
-/// }
+/// notchContent()
+///     .background { Rectangle().foregroundStyle(.black).padding(-50) }  ← overshoot guard
+///     .mask { NotchShape(...).padding(.horizontal, 0.5)
+///                  .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
 /// ```
-///
-/// Mask + click-through handled at the NSView layer. The view itself is
-/// pure SwiftUI — no mouse handling, no gestures beyond `.onTapGesture`
-/// on the compact row (which toggles visibility).
 struct IslandRootView: View {
     @ObservedObject var model: IslandModel
+    var onPillTapped: () -> Void
+    var onPermissionReply: (String, String) -> Void
+    var onHoverChanged: (Bool) -> Void
 
-    // MARK: - Derived state
+    // MARK: - Derived state (matches DynamicNotchKit's NotchView)
 
     private var isExpanded: Bool { model.visibility == .expanded }
-    private var isVisible:  Bool { model.visibility != .hidden }
+    private var isCompact: Bool { model.visibility == .slim }
+    private var isHidden: Bool { model.visibility == .hidden }
 
     private var notchHeight: CGFloat { max(model.notchSize.height, 1) }
-    private var notchWidth:  CGFloat { max(model.notchSize.width,  1) }
+    private var notchWidth: CGFloat { max(model.notchSize.width, 1) }
+    private var menubarHeight: CGFloat { NSScreen.islandScreen?.menubarHeight ?? 32 }
 
-    /// Width of the pill silhouette. Slim = exact notch width; expanded =
-    /// max(cardWidth, notchWidth) so the silhouette doesn't collapse.
-    private var pillWidth: CGFloat {
-        isExpanded
-            ? max(CGFloat(model.config.expandedCardWidth), notchWidth)
-            : notchWidth
-    }
+    /// DynamicNotchKit: minWidth = notchSize.width + topCornerRadius * 2
+    private var minWidth: CGFloat { notchWidth + topRadius * 2 }
 
-    /// Animated corner radii — both interpolated by `NotchShape`.
     private var topRadius: CGFloat {
         isExpanded ? Theme.expandedTopRadius : Theme.compactTopRadius
     }
@@ -52,91 +48,104 @@ struct IslandRootView: View {
         Theme.toolColor(model.state.tool, state: model.state.state).swiftui
     }
 
-    /// True when the expanded card has a pending permission. Drives the
-    /// permission-bubble layout (header + buttons only — no progress /
-    /// history — to keep the card compact and on-task).
     private var hasPendingPermission: Bool {
         model.state.pendingPermission != nil && model.config.showPermissionButtons
     }
 
-    // MARK: - Body
+    // MARK: - Body (DynamicNotchKit NotchView.body)
 
     var body: some View {
-        ZStack(alignment: .top) {
-            // The pill + (optional) expanded card — clipped to the
-            // Dynamic-Island silhouette. When expanded, the expanded card
-            // widens to its full width and the compact pill blends in.
-            VStack(spacing: isExpanded ? 4 : 0) {
-                if isExpanded {
-                    // When expanded, the compact pill's state-dot is
-                    // preserved but its label is rendered inside the
-                    // expanded header instead.
-                    expandedHeader
-                        .padding(.top, 8)
-                } else {
-                    compactPill
-                }
-                if isExpanded {
-                    expandedBody
-                        .padding(.horizontal, Theme.expandedSafeAreaInset)
-                        .padding(.bottom, 12)
-                        .transition(
-                            .opacity.combined(
-                                with: .scale(scale: 0.94, anchor: .top)
-                            )
-                        )
-                }
+        notchContent()
+            // Overshoot guard — DynamicNotchKit: "The opening/closing
+            // animation can overshoot, so this makes sure that it's still black"
+            .background {
+                Rectangle()
+                    .foregroundStyle(.black)
+                    .padding(-50)
             }
-            .frame(width: pillWidth)
-            .background(
-                RoundedRectangle(cornerRadius: max(topRadius, bottomRadius))
-                    .fill(Color.black)
-            )
-            .clipShape(
+            // .mask (NOT .clipShape!) — clips BOTH visuals AND hit-testing.
+            // This is the key to click-through: clicks outside the mask
+            // shape pass through to whatever is behind (menu bar, desktop).
+            .mask {
                 NotchShape(
                     topCornerRadius: topRadius,
                     bottomCornerRadius: bottomRadius
                 )
-            )
+                .padding(.horizontal, 0.5) // Anti-aliasing pad
+                .frame(
+                    width: !isHidden ? nil : minWidth,
+                    height: !isHidden ? nil : notchHeight
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+            .animation(.smooth, value: isHidden)
+    }
+
+    // MARK: - Notch content (DynamicNotchKit NotchView.notchContent)
+
+    private func notchContent() -> some View {
+        ZStack {
+            // Compact pill content
+            compactContent()
+                .fixedSize()
+                .frame(
+                    width: isCompact ? nil : notchWidth,
+                    height: (isCompact && model.hovering) ? menubarHeight : notchHeight
+                )
+
+            // Expanded card content
+            expandedContent()
+                .fixedSize()
+                .frame(
+                    maxWidth: isExpanded ? nil : 0,
+                    maxHeight: isExpanded ? nil : 0
+                )
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .shadow(
-            color: .black.opacity(isExpanded ? 0.55 : 0.0),
-            radius: isExpanded ? 16 : 0,
-            x: 0,
-            y: isExpanded ? 12 : 0
-        )
-        .opacity(isVisible ? 1 : 0)
-        .animation(Theme.stateSpring, value: isVisible)
-        .animation(Theme.stateSpring, value: isExpanded)
-        .animation(Theme.stateSpring, value: model.hovering)
+        .padding(.horizontal, topRadius)
+        .fixedSize()
+        .frame(minWidth: minWidth, minHeight: notchHeight)
         .onHover { hovering in
             handleHover(hovering)
         }
     }
 
-    // MARK: - Compact pill (always visible when not idle)
+    // MARK: - Compact pill
 
-    private var compactPill: some View {
+    private func compactContent() -> some View {
         HStack(spacing: 0) {
-            stateDot
-                .padding(.leading, 12)
-            Spacer(minLength: 6)
-            centreContent
-            Spacer(minLength: 6)
-            trailingContent
-                .padding(.trailing, 12)
+            // Leading content (state dot)
+            if isCompact {
+                stateDot
+                    .padding(.leading, 8)
+                    .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: 8) }
+                    .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 4) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 8) }
+                    .transition(.opacity)
+            }
+
+            // Spacer matching notch width (DynamicNotchKit pattern)
+            Spacer()
+                .frame(width: notchWidth)
+
+            // Trailing content (elapsed)
+            if isCompact {
+                trailingContent
+                    .padding(.trailing, 8)
+                    .safeAreaInset(edge: .trailing, spacing: 0) { Color.clear.frame(width: 8) }
+                    .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 4) }
+                    .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 8) }
+                    .transition(.opacity)
+            }
         }
-        .frame(width: notchWidth, height: notchHeight)
+        .frame(height: notchHeight)
         .contentShape(Rectangle())
         .onTapGesture {
-            NotificationCenter.default.post(name: .islandPillTapped, object: nil)
+            onPillTapped()
             if Theme.hoverHapticFeedback {
                 NSHapticFeedbackManager.defaultPerformer
                     .perform(.alignment, performanceTime: .default)
             }
         }
-        .help("Click or scroll to expand · ⌘⇧E to toggle")
     }
 
     private var stateDot: some View {
@@ -152,22 +161,6 @@ struct IslandRootView: View {
         }
     }
 
-    /// Centre content priority: show the tool/label first (so users can
-    /// see what's happening), fall back to animated dots only when there's
-    /// nothing meaningful to show (idle / startedAt=0).
-    @ViewBuilder
-    private var centreContent: some View {
-        if !model.state.pillLabel.isEmpty {
-            Text(model.state.pillLabel)
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.88))
-                .lineLimit(1)
-                .truncationMode(.tail)
-        } else if model.state.isActive {
-            thinkingDots
-        }
-    }
-
     @ViewBuilder
     private var trailingContent: some View {
         if model.state.isActive, model.state.startedAt > 0 {
@@ -179,74 +172,73 @@ struct IslandRootView: View {
         }
     }
 
-    /// Animated three-dot thinking indicator (cascading opacity).
-    private var thinkingDots: some View {
-        TimelineView(.animation(minimumInterval: 0.12)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 3) {
-                ForEach(0..<3, id: \.self) { i in
-                    let phase = (sin(t * 4 + Double(i) * 0.8) + 1) / 2
-                    Circle()
-                        .fill(pillAccentColor.opacity(0.3 + phase * 0.7))
-                        .frame(width: 4, height: 4)
+    // MARK: - Expanded card (DynamicNotchKit expandedContent pattern)
+
+    private func expandedContent() -> some View {
+        HStack(spacing: 0) {
+            if isExpanded {
+                VStack(spacing: 0) {
+                    expandedHeader
+                        .padding(.top, 8)
+                        .padding(.bottom, 6)
+                    expandedBody
+                        .padding(.bottom, 10)
                 }
+                .padding(.horizontal, 12)
+                .transition(
+                    .opacity.combined(with: .scale(scale: 0.94, anchor: .top))
+                )
             }
         }
+        // DynamicNotchKit: safe area insets
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: notchHeight) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 10) }
+        .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: 10) }
+        .safeAreaInset(edge: .trailing, spacing: 0) { Color.clear.frame(width: 10) }
+        .frame(minWidth: notchWidth)
     }
 
-    // MARK: - Expanded card
-
-    /// Header row shown at the top of the expanded card.
-    /// Used both inside the expanded card and as a "minimal" header when
-    /// the expanded card is just the permissions prompt.
     private var expandedHeader: some View {
-        HStack(spacing: 10) {
-            // Tool / state icon
+        HStack(spacing: 8) {
             ZStack {
                 Circle()
                     .fill(pillAccentColor.opacity(0.20))
-                    .frame(width: 28, height: 28)
+                    .frame(width: 24, height: 24)
                 Image(systemName: Theme.toolSymbol(model.state.tool))
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundColor(pillAccentColor)
             }
-            // Text column
             VStack(alignment: .leading, spacing: 1) {
                 Text(primaryLineTitle)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
                     .foregroundColor(.white)
                     .lineLimit(1)
                 if !model.state.label.isEmpty {
                     Text(model.state.label)
-                        .font(.system(size: 10, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.55))
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.50))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
             if model.state.isActive, model.state.startedAt > 0 {
                 Text(Elapsed.format(model.state.startedAt))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.55))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.50))
                     .monospacedDigit()
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
             }
         }
-        .padding(.horizontal, Theme.expandedSafeAreaInset)
     }
 
-    /// Body of the expanded card — the action surface below the header.
-    /// Renders permission buttons (when pending), or progress + history
-    /// (otherwise). Split by `hasPendingPermission` so the user sees
-    /// buttons immediately when a permission is requested.
     @ViewBuilder
     private var expandedBody: some View {
         if hasPendingPermission, let pending = model.state.pendingPermission {
             permissionButtons(pending: pending)
         } else {
-            VStack(spacing: 10) {
+            VStack(spacing: 6) {
                 if let summary = model.state.todoSummary {
                     todoStrip(done: summary.done, total: summary.total)
                 }
@@ -257,9 +249,6 @@ struct IslandRootView: View {
         }
     }
 
-    // MARK: Header row
-
-    /// Title for the header — tool name when present, state word otherwise.
     private var primaryLineTitle: String {
         if !model.state.tool.isEmpty { return model.state.tool }
         return model.state.pillLabel
@@ -269,117 +258,71 @@ struct IslandRootView: View {
 
     private func todoStrip(done: Int, total: Int) -> some View {
         let frac = total > 0 ? CGFloat(done) / CGFloat(total) : 0
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 3) {
             HStack {
                 Text("Progress")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
-                    .foregroundColor(.white.opacity(0.45))
+                    .font(.system(size: 8, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.40))
                     .textCase(.uppercase)
                 Spacer()
-                Text("\(done) / \(total)")
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.65))
+                Text("\(done)/\(total)")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.60))
                     .monospacedDigit()
             }
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 3)
+                RoundedRectangle(cornerRadius: 2)
                     .fill(.white.opacity(0.10))
-                    .frame(height: 5)
-                RoundedRectangle(cornerRadius: 3)
+                    .frame(height: 3)
+                RoundedRectangle(cornerRadius: 2)
                     .fill(pillAccentColor)
-                    .frame(width: max(4, (pillWidth - Theme.expandedSafeAreaInset * 2) * frac), height: 5)
-                    .animation(Theme.stateSpring, value: frac)
+                    .frame(width: max(3, 180 * frac), height: 3)
+                    .animation(.spring(duration: 0.4, bounce: 0.10), value: frac)
             }
         }
     }
 
     // MARK: Permission buttons
 
-    /// Compact three-button row for permission bubbles.
-    ///
-    /// Buttons sized to fit comfortably in the card width — measured for
-    /// the largest expected card (`Theme.expandedCardWidth = 340`). Each
-    /// button gets `~100pt` of width with `~6pt` spacing — enough for
-    /// "Deny" / "Allow" / "Always" labels on a single line.
-    ///
-    /// Semantic colors are forced regardless of pill state, so the
-    /// "Always" button is always purple (not orange) even when the pill
-    /// is tinted orange because the agent is waiting.
     private func permissionButtons(pending: PendingPermission) -> some View {
-        HStack(spacing: 6) {
-            permissionButton(
-                label: "Deny",
-                tint: Theme.permissionDenyTint.swiftui,
-                response: PermissionReply.responseDeny,
-                id: pending.id
-            )
-            permissionButton(
-                label: "Allow",
-                tint: Theme.permissionAllowTint.swiftui,
-                response: PermissionReply.responseAllow,
-                id: pending.id
-            )
-            permissionButton(
-                label: "Always",
-                tint: Theme.permissionAlwaysTint.swiftui,
-                response: PermissionReply.responseAlways,
-                id: pending.id
-            )
+        HStack(spacing: 4) {
+            permissionButton(label: "Deny", tint: Theme.permissionDenyTint.swiftui, response: PermissionReply.responseDeny, id: pending.id)
+            permissionButton(label: "Allow", tint: Theme.permissionAllowTint.swiftui, response: PermissionReply.responseAllow, id: pending.id)
+            permissionButton(label: "Always", tint: Theme.permissionAlwaysTint.swiftui, response: PermissionReply.responseAlways, id: pending.id)
         }
     }
 
-    private func permissionButton(
-        label: String,
-        tint: Color,
-        response: String,
-        id: String
-    ) -> some View {
+    private func permissionButton(label: String, tint: Color, response: String, id: String) -> some View {
         Button {
-            NotificationCenter.default.post(
-                name: .islandPermissionReply,
-                object: nil,
-                userInfo: ["id": id, "response": response]
-            )
+            onPermissionReply(id, response)
         } label: {
             Text(label)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundColor(tint)
                 .frame(maxWidth: .infinity)
-                .frame(height: 30)
+                .frame(height: 26)
                 .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(tint.opacity(0.16))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
                                 .strokeBorder(tint.opacity(0.45), lineWidth: 0.5)
                         )
                 )
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(permissionShortcutHint(label: label))
     }
 
-    /// Per-button keyboard hint for `.help(...)`.
-    private func permissionShortcutHint(label: String) -> String {
-        switch label {
-        case "Deny":   return "Deny  (⌘⇧D)"
-        case "Allow":  return "Allow  (⌘⇧A)"
-        case "Always": return "Always allow  (click only)"
-        default:       return label
-        }
-    }
-
-    // MARK: History list (last 3 tool calls)
+    // MARK: History list
 
     private var historyList: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 3) {
             Text("Recent")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
-                .foregroundColor(.white.opacity(0.45))
+                .font(.system(size: 8, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.40))
                 .textCase(.uppercase)
-
-            VStack(spacing: 4) {
+            VStack(spacing: 2) {
                 ForEach(Array(model.state.history.prefix(3).enumerated()), id: \.offset) { _, entry in
                     historyRow(entry: entry)
                 }
@@ -388,34 +331,34 @@ struct IslandRootView: View {
     }
 
     private func historyRow(entry: HistoryEntry) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 5) {
             Image(systemName: Theme.toolSymbol(entry.tool))
-                .font(.system(size: 9, weight: .medium))
-                .foregroundColor(.white.opacity(0.55))
-                .frame(width: 12)
+                .font(.system(size: 8, weight: .medium))
+                .foregroundColor(.white.opacity(0.50))
+                .frame(width: 10)
             Text(entry.tool)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
-                .foregroundColor(.white.opacity(0.75))
+                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .foregroundColor(.white.opacity(0.70))
                 .lineLimit(1)
             if !entry.label.isEmpty {
                 Text(entry.label)
-                    .font(.system(size: 9, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.40))
+                    .font(.system(size: 8, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.35))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
             if entry.duration > 0 {
                 Text(String(format: "%.1fs", entry.duration))
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.35))
+                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.30))
                     .monospacedDigit()
                     .fixedSize(horizontal: true, vertical: false)
             }
         }
     }
 
-    // MARK: - Actions
+    // MARK: - Hover
 
     private func handleHover(_ hovering: Bool) {
         model.hovering = hovering
@@ -423,27 +366,11 @@ struct IslandRootView: View {
             NSHapticFeedbackManager.defaultPerformer
                 .perform(.alignment, performanceTime: .default)
         }
-        NotificationCenter.default.post(
-            name: .islandHoverChanged,
-            object: nil,
-            userInfo: ["hovering": hovering]
-        )
+        onHoverChanged(hovering)
     }
 }
 
-// MARK: - Notification bridge
-
-extension Notification.Name {
-    static let islandPillTapped = Notification.Name("openisland.pill.tapped")
-    static let islandPermissionReply = Notification.Name("openisland.permission.reply")
-    static let islandHoverChanged = Notification.Name("openisland.hover.changed")
-}
-
-extension IslandModel {
-    var isPinned: Bool { visibility == .expanded }
-}
-
-// MARK: - NSColor ↔ Color bridge for SwiftUI consumers.
+// MARK: - NSColor ↔ Color bridge
 
 private extension NSColor {
     var swiftui: Color { Color(nsColor: self) }
