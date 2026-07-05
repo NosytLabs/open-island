@@ -1,0 +1,31 @@
+{
+	"name": "open-island",
+	"version": "1.1.0",
+	"description": "opencode plugin that writes the agent's current status to ~/.config/openisland/state.json so the OpenIsland macOS notch indicator can render it.",
+	"type": "module",
+	"main": "index.js",
+	"exports": ".",
+	"files": [
+		"index.js"
+	],
+	"license": "MIT",
+	"private": true,
+	"scripts": {
+		"test": "node ../Tests/plugin.test.js"
+	},
+	"engines": {
+		"node": ">=18"
+	},
+	"keywords": [
+		"opencode",
+		"plugin",
+		"ai-coding",
+		"macos",
+		"notch",
+		"dynamic-island"
+	],
+	"homepage": "https://github.com/NosytLabs/open-island",
+	"opencode": {
+		"id": "open-island"
+	}
+}

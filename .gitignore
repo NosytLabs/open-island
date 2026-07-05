@@ -1,0 +1,32 @@
+# Swift Package Manager
+.build/
+.swiftpm/
+*.swiftmodule
+*.swiftdoc
+*.swiftsourceinfo
+Package.resolved
+
+# Build artefacts
+dist/
+*.app
+
+# Xcode
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+*.xcuserdata/
+build/
+
+# macOS
+.DS_Store
+*.swp
+*.swo
+*~
+
+# Editor / IDE
+.idea/
+.vscode/
+*.sublime-*
+
+# Test / agent scratch space
+.vibedoctor/

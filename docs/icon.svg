@@ -1,0 +1,214 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-labelledby="t">
+  <title id="t">OpenIsland — Dynamic Island for opencode</title>
+  <defs>
+    <!-- ═══════════ ATMOSPHERIC BACKGROUND ═══════════ -->
+
+    <!-- Deep cosmic gradient — purple→indigo→near-black -->
+    <radialGradient id="bgRadial" cx="50%" cy="32%" r="78%">
+      <stop offset="0%"   stop-color="#3B2E66"/>
+      <stop offset="48%"  stop-color="#1B1240"/>
+      <stop offset="100%" stop-color="#06030F"/>
+    </radialGradient>
+
+    <!-- Aurora ribbon (top) -->
+    <linearGradient id="aurora" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%"   stop-color="#7C5BFF" stop-opacity="0"/>
+      <stop offset="38%"  stop-color="#A06BFF" stop-opacity="0.42"/>
+      <stop offset="62%"  stop-color="#FF6FB5" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#7C5BFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Pink underbelly streak -->
+    <linearGradient id="pinkStreak" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%"   stop-color="#FF4F8E" stop-opacity="0"/>
+      <stop offset="50%"  stop-color="#FF7AB6" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FF4F8E" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- ═══════════ HERO PILL ═══════════ -->
+
+    <!-- Pill body — vertical falloff for depth -->
+    <linearGradient id="pillSurface" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%"   stop-color="#3F3858"/>
+      <stop offset="22%"  stop-color="#1A1530"/>
+      <stop offset="100%" stop-color="#020108"/>
+    </linearGradient>
+
+    <!-- Pill top sheen (specular) -->
+    <linearGradient id="pillSheen" x1="0.5" y1="0" x2="0.5" y2="0.65">
+      <stop offset="0%"   stop-color="#FFFFFF" stop-opacity="0.30"/>
+      <stop offset="55%"  stop-color="#FFFFFF" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Inside-pill aurora (visible only through the pill mask via blend) -->
+    <radialGradient id="pillCore" cx="50%" cy="50%" r="55%">
+      <stop offset="0%"   stop-color="#C46BFF" stop-opacity="0.85"/>
+      <stop offset="55%"  stop-color="#7C5BFF" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#1B1240" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- ═══════════ CHEVRON FILL ═══════════ -->
+
+    <radialGradient id="chevronFill" cx="40%" cy="35%" r="80%">
+      <stop offset="0%"   stop-color="#FFFFFF"/>
+      <stop offset="40%"  stop-color="#F0E6FF"/>
+      <stop offset="80%"  stop-color="#C8A5FF"/>
+      <stop offset="100%" stop-color="#A06BFF"/>
+    </radialGradient>
+
+    <!-- ═══════════ FILTERS ═══════════ -->
+
+    <!-- Soft outer halo for the pill itself -->
+    <filter id="pillHalo" x="-25%" y="-25%" width="150%" height="170%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="38"/>
+    </filter>
+
+    <!-- Strong glow for the chevron -->
+    <filter id="chevronGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="22"/>
+    </filter>
+
+    <!-- Drop shadow for the pill (lifts it from the icon) -->
+    <filter id="pillShadow" x="-25%" y="-25%" width="150%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="22"/>
+      <feOffset dx="0" dy="22"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.55"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- The pill silhouette as a reusable clip path -->
+    <clipPath id="pillClip">
+      <rect x="172" y="368" width="680" height="320" rx="160" ry="160"/>
+    </clipPath>
+  </defs>
+
+  <!-- ═══════════ BACKGROUND ═══════════ -->
+  <rect width="1024" height="1024" rx="224" ry="224" fill="url(#bgRadial)"/>
+
+  <!-- Aurora ribbons (atmospheric depth) -->
+  <ellipse cx="512" cy="120" rx="780" ry="180" fill="url(#aurora)"/>
+  <ellipse cx="512" cy="78"  rx="640" ry="100" fill="url(#pinkStreak)" opacity="0.85"/>
+
+  <!-- ═══════════ DISTANT STARFIELD (subtle) ═══════════ -->
+  <g opacity="0.45" fill="#FFFFFF">
+    <circle cx="160" cy="200" r="1.6" opacity="0.55"/>
+    <circle cx="200" cy="240" r="1.0" opacity="0.40"/>
+    <circle cx="130" cy="270" r="1.4" opacity="0.40"/>
+    <circle cx="850" cy="220" r="1.7" opacity="0.55"/>
+    <circle cx="820" cy="265" r="1.1" opacity="0.40"/>
+    <circle cx="890" cy="280" r="1.3" opacity="0.40"/>
+    <circle cx="120" cy="700" r="1.2" opacity="0.40"/>
+    <circle cx="920" cy="720" r="1.2" opacity="0.40"/>
+    <circle cx="180" cy="870" r="1.5" opacity="0.55"/>
+    <circle cx="850" cy="880" r="1.5" opacity="0.55"/>
+  </g>
+
+  <!-- ═══════════ PILL HALO (soft outer bloom) ═══════════ -->
+  <ellipse cx="512" cy="528" rx="420" ry="220"
+           fill="#7C5BFF" opacity="0.55" filter="url(#pillHalo)"/>
+
+  <!-- ═══════════ MACBOOK NOTCH HINT (silhouette above the pill) ═══════════ -->
+  <g opacity="0.35">
+    <path d="M 360 132
+             L 664 132
+             Q 672 132 672 140
+             L 672 198
+             Q 672 210 660 210
+             Q 650 210 640 202
+             L 634 196
+             L 390 196
+             L 384 202
+             Q 374 210 364 210
+             Q 352 210 352 198
+             L 352 140
+             Q 352 132 360 132 Z"
+          fill="#07060F"/>
+    <circle cx="512" cy="170" r="6" fill="#1A1530"/>
+    <circle cx="512" cy="170" r="3" fill="#2A2244"/>
+  </g>
+
+  <!-- ═══════════ HERO DYNAMIC ISLAND PILL ═══════════ -->
+  <g filter="url(#pillShadow)">
+    <!-- Outer aura glow -->
+    <rect x="160" y="356" width="704" height="344" rx="172"
+          fill="#7C5BFF" opacity="0.45" filter="url(#pillHalo)"/>
+
+    <!-- Main pill body -->
+    <rect x="172" y="368" width="680" height="320" rx="160" fill="url(#pillSurface)"/>
+
+    <!-- Aurora fill clipped to the pill -->
+    <g clip-path="url(#pillClip)">
+      <rect x="172" y="368" width="680" height="320" fill="url(#pillCore)"/>
+      <!-- Subtle inner aurora bands -->
+      <ellipse cx="380" cy="528" rx="280" ry="120" fill="#FF4F8E" opacity="0.18"/>
+      <ellipse cx="660" cy="528" rx="280" ry="120" fill="#7C5BFF" opacity="0.22"/>
+    </g>
+
+    <!-- Specular sheen on top of pill -->
+    <rect x="172" y="368" width="680" height="160" rx="160" fill="url(#pillSheen)"/>
+
+    <!-- Subtle inner border for refinement -->
+    <rect x="172.5" y="368.5" width="679" height="319" rx="159.5"
+          fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1"/>
+
+    <!-- Bottom reflection line -->
+    <line x1="232" y1="678" x2="792" y2="678"
+          stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="0.6"/>
+  </g>
+
+  <!-- ═══════════ HERO CHEVRON (opencode mark) ═══════════ -->
+  <g transform="translate(512, 528)">
+    <!-- Soft outer aura -->
+    <circle cx="0" cy="0" r="120" fill="#C46BFF" opacity="0.35" filter="url(#chevronGlow)"/>
+    <circle cx="0" cy="0" r="78"  fill="#A06BFF" opacity="0.55" filter="url(#chevronGlow)"/>
+
+    <!-- Crisp chevron -->
+    <path d="M -38,-52 L 50,0 L -38,52"
+          stroke="url(#chevronFill)"
+          stroke-width="34" fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          filter="url(#chevronGlow)"/>
+
+    <!-- White core chevron on top -->
+    <path d="M -38,-52 L 50,0 L -38,52"
+          stroke="#FFFFFF"
+          stroke-width="18" fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+
+    <!-- Specular highlight on the top stroke -->
+    <path d="M -38,-52 L 50,0"
+          stroke="#FFFFFF"
+          stroke-width="4" fill="none"
+          stroke-linecap="round"
+          opacity="0.8"/>
+  </g>
+
+  <!-- ═══════════ ORBITING ENERGY PARTICLES ═══════════ -->
+  <g>
+    <circle cx="180" cy="430" r="4"   fill="#C46BFF" opacity="0.65"/>
+    <circle cx="194" cy="406" r="2.5" fill="#E3B5FF" opacity="0.55"/>
+    <circle cx="164" cy="450" r="2"   fill="#FFFFFF" opacity="0.50"/>
+
+    <circle cx="848" cy="440" r="4"   fill="#C46BFF" opacity="0.65"/>
+    <circle cx="832" cy="412" r="2.5" fill="#E3B5FF" opacity="0.55"/>
+    <circle cx="866" cy="462" r="2"   fill="#FFFFFF" opacity="0.50"/>
+
+    <circle cx="320" cy="744" r="3"   fill="#C46BFF" opacity="0.55"/>
+    <circle cx="512" cy="770" r="4.5" fill="#E3B5FF" opacity="0.70"/>
+    <circle cx="704" cy="744" r="3"   fill="#C46BFF" opacity="0.55"/>
+
+    <circle cx="118" cy="528" r="2.5" fill="#FFFFFF" opacity="0.40"/>
+    <circle cx="906" cy="528" r="2.5" fill="#FFFFFF" opacity="0.40"/>
+    <circle cx="92"  cy="830" r="1.6" fill="#FFFFFF" opacity="0.30"/>
+    <circle cx="940" cy="830" r="1.6" fill="#FFFFFF" opacity="0.30"/>
+  </g>
+
+  <!-- ═══════════ GLASS CORNER HIGHLIGHTS ═══════════ -->
+  <path d="M 0 224 Q 0 0 224 0"
+        stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="2" fill="none"/>
+  <path d="M 1024 800 Q 1024 1024 800 1024"
+        stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="2" fill="none"/>
+</svg>
