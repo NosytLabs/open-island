@@ -181,6 +181,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     private func commitVisibility(_ next: IslandVisibility) {
         guard next != model.visibility else { return }
+        NSLog("OpenIsland: visibility \(model.visibility) → \(next)")
         model.visibility = next
         if next == .expanded && userPinned {
             installClickAwayMonitor()
