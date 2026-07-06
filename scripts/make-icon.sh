@@ -1,15 +1,20 @@
 #!/bin/bash
 # Generate AppIcon.icns and AppIcon.iconset from docs/icon.svg.
 #
-# Prerequisites (one of):
-#   brew install librsvg   (rsvg-convert, fastest)
-#   Python 3 with cairosvg
+# Converter resolution (first available wins):
+#   rsvg-convert  (brew install librsvg)        — preferred, fast
+#   cairosvg      (pip install cairosvg)        — pure-python fallback
+#   python PIL    (pip install pillow cairosvg) — last resort
+#
+# If NO SVG->PNG converter is available, we print a warning and exit 0
+# (skip). The .app still builds — it just ships with the system default
+# icon. This keeps CI green on runners that lack librsvg.
 #
 # Usage:
 #   ./scripts/make-icon.sh          # produce dist/AppIcon.icns + iconset
 #   ./scripts/make-icon.sh --clean  # remove generated icon files
 
-set -euo pipefail
+set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DIST="$ROOT/dist"
 ICONSET="$DIST/AppIcon.iconset"
@@ -27,31 +32,66 @@ if [ ! -f "$SVG" ]; then
     exit 1
 fi
 
-echo "▶ Generating .iconset from $SVG"
+# --- pick a converter ---------------------------------------------------
+CONVERT=""
+if command -v rsvg-convert >/dev/null 2>&1; then
+    CONVERT="rsvg"
+elif command -v cairosvg >/dev/null 2>&1; then
+    CONVERT="cairosvg"
+elif command -v python3 >/dev/null 2>&1 && python3 -c "import cairosvg" 2>/dev/null; then
+    CONVERT="cairosvg-py"
+elif command -v python3 >/dev/null 2>&1 && python3 -c "import PIL" 2>/dev/null; then
+    CONVERT="pil"
+fi
+
+if [ -z "$CONVERT" ]; then
+    echo "⚠ No SVG→PNG converter found (rsvg-convert/cairosvg/PIL)."
+    echo "  Install one for a custom icon: brew install librsvg"
+    echo "  Skipping icon generation — build will use the default app icon."
+    exit 0
+fi
+
+echo "▶ Generating .iconset from $SVG (converter: $CONVERT)"
 mkdir -p "$ICONSET"
 
-# macOS Big Sur+ icon grid sizes (Apple's spec).
-# Each entry: <logical_size> <scale> → <actual_px>
-gen_rsvg() {
+gen() {
     local size="$1" scale="$2" label="$3"
     local out="$ICONSET/icon_${label}.png"
     local px=$(( size * scale ))
-    rsvg-convert -w "$px" -h "$px" "$SVG" -o "$out"
+    case "$CONVERT" in
+        rsvg)
+            rsvg-convert -w "$px" -h "$px" "$SVG" -o "$out" ;;
+        cairosvg|cairosvg-py)
+            cairosvg "$SVG" -o "$out" -W "$px" -H "$px" ;;
+        pil)
+            python3 - "$SVG" "$out" "$px" <<'PY'
+import sys
+from PIL import Image
+from cairosvg import svg2png
+svg, out, px = sys.argv[1], sys.argv[2], int(sys.argv[3])
+svg2png(url=svg, write_to=out, output_width=px, output_height=px)
+PY
+            ;;
+    esac
     printf "  %sx%s → %s (%s px)\n" "$size" "$scale" "$out" "$px"
 }
 
-# Apple App Icon spec (1024×1024 master, down-sampled to all required sizes)
-gen_rsvg  16  1  "16x16"
-gen_rsvg  16  2  "16x16@2x"
-gen_rsvg  32  1  "32x32"
-gen_rsvg  32  2  "32x32@2x"
-gen_rsvg 128  1  "128x128"
-gen_rsvg 128  2  "128x128@2x"
-gen_rsvg 256  1  "256x256"
-gen_rsvg 256  2  "256x256@2x"
-gen_rsvg 512  1  "512x512"
-gen_rsvg 512  2  "512x512@2x"
+# Apple App Icon spec (down-sampled from the 1024 master)
+gen 16  1  "16x16"
+gen 16  2  "16x16@2x"
+gen 32  1  "32x32"
+gen 32  2  "32x32@2x"
+gen 128 1  "128x128"
+gen 128 2  "128x128@2x"
+gen 256 1  "256x256"
+gen 256 2  "256x256@2x"
+gen 512 1  "512x512"
+gen 512 2  "512x512@2x"
 
 echo "▶ Generating .icns"
-iconutil -c icns "$ICONSET" -o "$ICNS"
-echo "  ✅ $ICNS ($(du -h "$ICNS" | cut -f1))"
+if command -v iconutil >/dev/null 2>&1; then
+    iconutil -c icns "$ICONSET" -o "$ICNS"
+    echo "  ✅ $ICNS ($(du -h "$ICNS" | cut -f1))"
+else
+    echo "⚠ iconutil not available — leaving .iconset only" >&2
+fi

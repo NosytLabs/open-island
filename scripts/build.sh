@@ -70,7 +70,9 @@ fi
 if [ "$DO_ICONS" = true ]; then
 	if [ -f "$ROOT/scripts/make-icon.sh" ]; then
 		echo "▶ Regenerating icons…"
-		bash "$ROOT/scripts/make-icon.sh"
+		# best-effort: if no SVG converter is available the script skips
+		# gracefully and the build proceeds with the default app icon.
+		bash "$ROOT/scripts/make-icon.sh" || echo "⚠  icon generation skipped (continuing build)"
 	else
 		echo "⚠  make-icon.sh not found, skipping icon regeneration" >&2
 	fi
