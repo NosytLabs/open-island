@@ -19,8 +19,9 @@ jobs:
         run: |
           ./scripts/build.sh --icons
           cd dist
-          ditto -c -k -X OpenIsland.app "OpenIsland-${GITHUB_REF_NAME}-macos.zip"
-      - name: Upload to GitHub Release
+          # Zip the .app AS A UNIT so archive contains OpenIsland.app/... not Contents/...
+          zip -q -r -X "OpenIsland-${GITHUB_REF_NAME}-macos.zip" OpenIsland.app
+          cd ..
         uses: softprops/action-gh-release@v2
         with:
           files: dist/OpenIsland-${{ github.ref_name }}-macos.zip
