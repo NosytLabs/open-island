@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer || true
+      - name: Build + zip (unsigned, Gatekeeper-bypass documented in README)
+        run: |
+          ./scripts/build.sh --icons
+          cd dist
+          ditto -c -k -X OpenIsland.app "OpenIsland-${GITHUB_REF_NAME}-macos.zip"
+      - name: Upload to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/OpenIsland-${{ github.ref_name }}-macos.zip
+          draft: false
+          prerelease: false
+          body: |
+            OpenIsland ${{ github.ref_name }} — Dynamic Island for your MacBook notch.
+
+            **Unsigned / ad-hoc distribution** (no Apple Developer ID).
+            After unzipping, clear Gatekeeper quarantine:
+              xattr -dr com.apple.quarantine OpenIsland.app
+            or right-click → Open the first time.
+
+            Requires macOS 14+, opencode ≥ 1.17, and the open-island plugin.
+          fail_on_unmatched_files: false

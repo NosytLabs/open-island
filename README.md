@@ -14,7 +14,22 @@
   <img src="https://img.shields.io/badge/tests-36%20passing-2EA44F.svg" alt="36 tests">
   <img src="https://img.shields.io/badge/binary-~750KB-2EA44F.svg" alt="~750KB binary">
   <img src="https://img.shields.io/badge/dependencies-zero-2EA44F.svg" alt="Zero deps">
+  <img src="https://img.shields.io/badge/CI-passing-2EA44F.svg?logo=githubactions" alt="CI">
 </p>
+
+> **Free & open source** — built for any developer who runs [opencode](https://opencode.ai) on a MacBook.
+> No telemetry, no accounts, no cloud. Pure local Swift + a zero-dep Node plugin.
+
+## Quick install (no build)
+
+1. Grab the latest `OpenIsland-<ver>-macos.zip` from [Releases](../../releases).
+2. Unzip → drag `OpenIsland.app` to `~/Applications/`.
+3. `xattr -dr com.apple.quarantine ~/Applications/OpenIsland.app`
+4. Drop `plugin/index.js` into `~/.config/opencode/plugins/open-island/` and
+   register the **absolute path** in `~/.config/opencode/opencode.json`.
+5. `open ~/Applications/OpenIsland.app`, then run opencode — the notch lights up.
+
+Prefer building from source? See [Installation](#installation).
 
 Pure Swift. Zero dependencies. ~750 KB binary. A tiny Node plugin watches
 your agent's events and renders a real Dynamic Island in your MacBook
@@ -140,15 +155,28 @@ This builds the release binary, bundles it as `OpenIsland.app` in
 
 ### Manual install
 
-1. Download the latest [Release](../../releases).
-2. Drag `OpenIsland.app` into `~/Applications/`.
-3. Right-click → Open the first time (unsigned-app bypass).
+1. Download the latest [Release](../../releases) (`OpenIsland-<ver>-macos.zip`).
+2. Unzip and drag `OpenIsland.app` into `~/Applications/`.
+3. Clear Gatekeeper quarantine (unsigned build):
+   ```bash
+   xattr -dr com.apple.quarantine ~/Applications/OpenIsland.app
+   ```
+   or right-click → Open the first time.
 4. Copy `plugin/index.js` to
    `~/.config/opencode/plugins/open-island/`.
-5. Add to `~/.config/opencode/opencode.json`:
+5. Register in `~/.config/opencode/opencode.json` (use the **bare absolute
+   path** — `file://` and `~` are NOT accepted by opencode 1.17):
    ```json
-   { "plugin": [ "~/.config/opencode/plugins/open-island/index.js" ] }
+   {
+     "plugin": [
+       "/Users/<you>/.config/opencode/plugins/open-island/index.js"
+     ]
+   }
    ```
+   Replace `<you>` with your username. Restart opencode after editing.
+
+> Or just run `./scripts/install.sh` from a clone — it builds, installs, and
+> registers the plugin for you (Xcode CLT required for the build step).
 
 ### Updating
 
