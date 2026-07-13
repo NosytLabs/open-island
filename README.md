@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/icon.svg" alt="OpenIsland" width="96" height="96">
+  <img src="docs/icon.svg" alt="OpenIsland — Dynamic Island for opencode on MacBook" width="96" height="96">
 
 # OpenIsland
 
@@ -11,7 +11,9 @@
   <img src="https://img.shields.io/badge/Swift-5.9-orange.svg" alt="Swift 5.9">
   <img src="https://img.shields.io/badge/node-18%2B-339933.svg" alt="Node 18+">
   <a href="releases"><img src="https://img.shields.io/github/v/release/NosytLabs/open-island" alt="Release"></a>
-  <img src="https://img.shields.io/badge/tests-36%20passing-2EA44F.svg" alt="36 tests">
+  <img src="https://img.shields.io/badge/tests-72%20passing-2EA44F.svg" alt="72 tests">
+  <img src="https://img.shields.io/badge/Swift-36%20tests-2EA44F.svg" alt="36 Swift tests">
+  <img src="https://img.shields.io/badge/Node-36%20tests-2EA44F.svg" alt="36 Node tests">
   <img src="https://img.shields.io/badge/binary-~750KB-2EA44F.svg" alt="~750KB binary">
   <img src="https://img.shields.io/badge/dependencies-zero-2EA44F.svg" alt="Zero deps">
   <img src="https://img.shields.io/badge/CI-passing-2EA44F.svg?logo=githubactions" alt="CI">
@@ -19,6 +21,22 @@
 
 > **Free & open source** — built for any developer who runs [opencode](https://opencode.ai) on a MacBook.
 > No telemetry, no accounts, no cloud. Pure local Swift + a zero-dep Node plugin.
+
+OpenIsland turns your MacBook's notch into a **live Dynamic Island** that
+shows what your [opencode](https://opencode.ai) agent is doing in real
+time — thinking, working, waiting for permission, or done. Glance up at
+the notch instead of alt-tabbing to a terminal. Approve a permission
+prompt with one click on the pill, or hit `⌘⇧A` from anywhere.
+
+**Why it exists:** opencode is a fantastic terminal agent, but you still
+need to know when it pauses for permission or finishes a task. OpenIsland
+makes that state visible at a hardware-level surface — the notch — so
+you never lose flow.
+
+**Made for:** opencode users on a MacBook (macOS 14+). Pure local, no
+accounts, no telemetry, ~750 KB binary, zero runtime dependencies.
+
+</div>
 
 ## Quick install (no build)
 

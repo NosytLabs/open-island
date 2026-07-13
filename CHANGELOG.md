@@ -3,6 +3,36 @@
 All notable changes to OpenIsland are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.3] — 2026-07-06
+
+### Fixed
+- Correct release zip structure (`OpenIsland.app/` not `Contents/`) so users
+  can drag the .app straight to `~/Applications/` without renaming.
+- CI icon generation made resilient on runners without librsvg (falls back
+  to ASCII placeholder).
+
+## [1.1.2] — 2026-07-05
+
+### Fixed
+- Matched `DynamicNotchKit` panel config exactly; fixed compact + expanded
+  state transitions on hardware-notch MacBooks.
+- Anchored SwiftUI content to top of half-screen canvas (was drifting
+  below the notch on some macOS 14 releases).
+
+## [1.1.0] — 2026-07-05
+
+### Added
+- One-shot `scripts/install.sh` (build + install + plugin register).
+- `scripts/uninstall.sh` (removes app, config dir, plugin).
+- CI workflow on `macos-latest` + `ubuntu-latest` (Swift build + tests +
+  Node plugin tests).
+- Auto-release workflow on tag push — bundles `OpenIsland.app` + the Node
+  plugin into a `.zip` attached to the GitHub Release.
+- Repository polish: `CONTRIBUTING.md`, `CHANGELOG.md`, `.gitignore`,
+  `LICENSE`, `docs/icon.svg`.
+- Fixed install docs with the absolute-path requirement for the opencode
+  plugin (root cause of "plugin doesn't load" reports).
+
 ## [1.0.0] — 2026-07-05
 
 First stable release.
