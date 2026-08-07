@@ -59,6 +59,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             return
         }
         launchedAt = Date()
+        lastActiveAt = Date()
         NSLog("OpenIsland: started — state=\(IslandPaths.stateFile.path) pid=\(IslandPaths.pidFile.path)")
         menuBar = MenuBarController(model: model, appController: self)
         windowController.install()

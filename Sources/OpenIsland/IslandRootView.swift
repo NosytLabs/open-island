@@ -253,7 +253,7 @@ struct IslandRootView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: safeAreaInset) }
         .safeAreaInset(edge: .leading, spacing: 0) { Color.clear.frame(width: safeAreaInset) }
         .safeAreaInset(edge: .trailing, spacing: 0) { Color.clear.frame(width: safeAreaInset) }
-        .frame(minWidth: notchWidth)
+        .frame(minWidth: notchWidth, maxWidth: CGFloat(model.config.expandedCardWidth))
     }
 
     private var expandedHeader: some View {

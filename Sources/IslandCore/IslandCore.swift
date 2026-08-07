@@ -290,7 +290,7 @@ public struct AppConfig: Codable, Sendable, Equatable {
 		sounds: Sounds = .init(),
 		autoQuitSeconds: Int = 60,
 		launchGraceSeconds: Int = 5,
-		expandedCardWidth: Int = 220,
+		expandedCardWidth: Int = 340,
 		showPermissionButtons: Bool = true,
 		soundOnPermission: Bool = true
 	) {

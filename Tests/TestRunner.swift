@@ -270,7 +270,7 @@ test("AppConfig.default has sensible values") {
     try eq(cfg.sounds.minDurationSec, 0)
     try eq(cfg.autoQuitSeconds, 60)
     try eq(cfg.launchGraceSeconds, 5)
-    try eq(cfg.expandedCardWidth, 220)
+    try eq(cfg.expandedCardWidth, 340)
     try eq(cfg.showPermissionButtons, true)
     try eq(cfg.soundOnPermission, true)
 }
