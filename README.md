@@ -16,7 +16,6 @@
   <img src="https://img.shields.io/badge/Node-36%20tests-2EA44F.svg" alt="36 Node tests">
   <img src="https://img.shields.io/badge/binary-~750KB-2EA44F.svg" alt="~750KB binary">
   <img src="https://img.shields.io/badge/dependencies-zero-2EA44F.svg" alt="Zero deps">
-  <img src="https://img.shields.io/badge/CI-passing-2EA44F.svg?logo=githubactions" alt="CI">
 </p>
 
 > **Free & open source** — built for any developer who runs [opencode](https://opencode.ai) on a MacBook.
