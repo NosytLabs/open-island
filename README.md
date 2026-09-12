@@ -11,9 +11,9 @@
   <img src="https://img.shields.io/badge/Swift-5.9-orange.svg" alt="Swift 5.9">
   <img src="https://img.shields.io/badge/node-18%2B-339933.svg" alt="Node 18+">
   <a href="releases"><img src="https://img.shields.io/github/v/release/NosytLabs/open-island" alt="Release"></a>
-  <img src="https://img.shields.io/badge/tests-72%20passing-2EA44F.svg" alt="72 tests">
+  <img src="https://img.shields.io/badge/tests-71%20passing-2EA44F.svg" alt="71 tests">
   <img src="https://img.shields.io/badge/Swift-36%20tests-2EA44F.svg" alt="36 Swift tests">
-  <img src="https://img.shields.io/badge/Node-36%20tests-2EA44F.svg" alt="36 Node tests">
+  <img src="https://img.shields.io/badge/Node-35%20tests-2EA44F.svg" alt="35 Node tests">
   <img src="https://img.shields.io/badge/binary-~750KB-2EA44F.svg" alt="~750KB binary">
   <img src="https://img.shields.io/badge/dependencies-zero-2EA44F.svg" alt="Zero deps">
 </p>
@@ -299,8 +299,7 @@ reloads every ~4 s — no restart needed.
 ```bash
 swift build -c release        # ~750 KB binary
 ./scripts/install.sh          # bundles as .app, installs to ~/Applications
-./scripts/test.sh             # 36 Swift tests
-node Tests/plugin.test.js     # 35 plugin tests (Node 18+)
+./scripts/test.sh             # 36 Swift + 35 Node plugin tests
 ```
 
 Regenerate the app icon:
