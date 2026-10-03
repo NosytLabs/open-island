@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-brightgreen.svg" alt="macOS 14+">
   <img src="https://img.shields.io/badge/Swift-5.9-orange.svg" alt="Swift 5.9">
   <img src="https://img.shields.io/badge/node-18%2B-339933.svg" alt="Node 18+">
-  <a href="releases"><img src="https://img.shields.io/github/v/release/NosytLabs/open-island" alt="Release"></a>
+  <a href="https://github.com/NosytLabs/open-island/releases"><img src="https://img.shields.io/github/v/release/NosytLabs/open-island" alt="Release"></a>
   <img src="https://img.shields.io/badge/tests-71%20passing-2EA44F.svg" alt="71 tests">
   <img src="https://img.shields.io/badge/Swift-36%20tests-2EA44F.svg" alt="36 Swift tests">
   <img src="https://img.shields.io/badge/Node-35%20tests-2EA44F.svg" alt="35 Node tests">
@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/dependencies-zero-2EA44F.svg" alt="Zero deps">
 </p>
 
-> **Free & open source** — built for any developer who runs [opencode](https://opencode.ai) on a MacBook.
+> **MIT-licensed; repository access required.** This repository is currently private, so its source and release downloads are available only to authorized collaborators.
 > No telemetry, no accounts, no cloud. Pure local Swift + a zero-dep Node plugin.
 
 OpenIsland turns your MacBook's notch into a **live Dynamic Island** that
@@ -39,7 +39,7 @@ accounts, no telemetry, ~750 KB binary, zero runtime dependencies.
 
 ## Quick install (no build)
 
-1. Grab the latest `OpenIsland-<ver>-macos.zip` from [Releases](../../releases).
+1. Grab the latest `OpenIsland-<ver>-macos.zip` from [Releases](https://github.com/NosytLabs/open-island/releases).
 2. Unzip → drag `OpenIsland.app` to `~/Applications/`.
 3. `xattr -dr com.apple.quarantine ~/Applications/OpenIsland.app`
 4. Drop `plugin/index.js` into `~/.config/opencode/plugins/open-island/` and
@@ -172,7 +172,7 @@ This builds the release binary, bundles it as `OpenIsland.app` in
 
 ### Manual install
 
-1. Download the latest [Release](../../releases) (`OpenIsland-<ver>-macos.zip`).
+1. Download the latest [Release](https://github.com/NosytLabs/open-island/releases) (`OpenIsland-<ver>-macos.zip`).
 2. Unzip and drag `OpenIsland.app` into `~/Applications/`.
 3. Clear Gatekeeper quarantine (unsigned build):
    ```bash
