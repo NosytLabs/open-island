@@ -1,0 +1,27 @@
+name: Installer review source
+on:
+  push:
+    branches: [fix/preserve-install-on-build-failure-20261022]
+    paths: [.github/workflows/installer-source-once.yml]
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.actor == 'NosytLabs' && github.repository == 'NosytLabs/open-island'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retain tracked source only
+        run: |
+          mkdir -p "${RUNNER_TEMP}/installer-source"
+          git archive --format=tar.gz -o "${RUNNER_TEMP}/installer-source/source.tar.gz" HEAD
+          git rev-parse HEAD > "${RUNNER_TEMP}/installer-source/revision.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-source
+          path: ${{ runner.temp }}/installer-source
+          retention-days: 1
+          if-no-files-found: error
