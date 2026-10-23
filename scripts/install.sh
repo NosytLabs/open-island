@@ -4,9 +4,9 @@
 #
 # Tested with Xcode Command Line Tools only (no full Xcode required).
 #
-# Idempotent — re-running overwrites cleanly. Old installations are
-# force-killed and swept from every known location before the new build
-# is dropped into place.
+# The replacement is built and located before existing installs are stopped
+# or removed. A compilation or binary-discovery failure preserves the current
+# app and configuration; later installation steps are not an atomic rollback.
 
 set -euo pipefail
 
@@ -59,6 +59,27 @@ fi
 
 SWIFT_VERSION="$(swift --version 2>&1 | head -1)"
 echo "▶ $SWIFT_VERSION"
+
+# Build and locate the replacement before stopping a running app or
+# removing any installed bundle, plugin, PID file or configuration.
+# ---- build -------------------------------------------------------------
+
+echo ""
+echo "▶ Building OpenIsland v$VERSION (release)…"
+BUILD_DIR="$ROOT/.build/install"
+if ! swift build --scratch-path "$BUILD_DIR" -c release; then
+    echo "❌ swift build failed. Try:" >&2
+    echo "   swift build --scratch-path \"$BUILD_DIR\" -c release -v" >&2
+    exit 1
+fi
+
+# --show-bin-path is stable across Swift versions (6.x changes output layout).
+BIN_DIR="$(swift build --scratch-path "$BUILD_DIR" -c release --show-bin-path 2>/dev/null)"
+BINARY="$BIN_DIR/$BINARY_NAME"
+if [ ! -f "$BINARY" ]; then
+    echo "❌ Binary not found at $BINARY after build — check Xcode CLT installation." >&2
+    exit 1
+fi
 
 mkdir -p "$STATE_DIR"
 
@@ -152,25 +173,6 @@ done
 if command -v /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister >/dev/null 2>&1; then
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
         -kill -r -domain local -domain user -domain system 2>/dev/null || true
-fi
-
-# ---- build -------------------------------------------------------------
-
-echo ""
-echo "▶ Building OpenIsland v$VERSION (release)…"
-BUILD_DIR="$ROOT/.build/install"
-if ! swift build --scratch-path "$BUILD_DIR" -c release; then
-    echo "❌ swift build failed. Try:" >&2
-    echo "   swift build --scratch-path \"$BUILD_DIR\" -c release -v" >&2
-    exit 1
-fi
-
-# --show-bin-path is stable across Swift versions (6.x changes output layout).
-BIN_DIR="$(swift build --scratch-path "$BUILD_DIR" -c release --show-bin-path 2>/dev/null)"
-BINARY="$BIN_DIR/$BINARY_NAME"
-if [ ! -f "$BINARY" ]; then
-    echo "❌ Binary not found at $BINARY after build — check Xcode CLT installation." >&2
-    exit 1
 fi
 
 # ---- assemble app bundle -----------------------------------------------
