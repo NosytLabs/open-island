@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '22'
           package-manager-cache: false
@@ -26,9 +26,10 @@ jobs:
           mkdir -p /tmp/installer-evidence
           test "$(git rev-parse HEAD:scripts/install.sh)" = 2b63fd0d36df86ce71e079504be13715f40cb35a
           gh api repos/NosytLabs/open-island/git/blobs/f14873775e8af5c941cb2d24baa961b36190b260 --jq .content | base64 --decode | sed 's/^ diff --git /diff --git /' > /tmp/installer-evidence/repair.patch
-          echo 'e152f23ceff92b1b2dd4f98397cbde40c68c8e20ecfbad5a3611ebbe0ec13767  /tmp/installer-evidence/repair.patch' | sha256sum -c -
+          echo 'ffc59db0068fc45b1bfd490ed21ee159f65e30a430ed9e903ec86543b1167ab2  /tmp/installer-evidence/repair.patch' | sha256sum -c -
           git apply --check /tmp/installer-evidence/repair.patch
           git apply /tmp/installer-evidence/repair.patch
+          printf '%s\n' 'f46f91e0081cf0ceea6c1d549419d09915f168688128291ddcaebd5df60eb72b  README.md' '3685cd085438a87022ee094e776fe75b1c4e42a928071450e563e35c0e904ce7  scripts/install.sh' '793064b48b535bdf78542404a1220d5f9863f6023b2cff3776f9f5b96c0f35f2  Tests/test_install_safety.py' | sha256sum -c -
       - name: Prove the old installer fails the preservation contract
         run: |
           set -euo pipefail
@@ -52,7 +53,7 @@ jobs:
           node Tests/plugin.test.js | tee /tmp/installer-evidence/plugin.log
           git diff --check
           sha256sum scripts/install.sh README.md Tests/test_install_safety.py > /tmp/installer-evidence/sources.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
           name: installer-preservation-evidence
@@ -66,7 +67,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -78,7 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          echo 'e152f23ceff92b1b2dd4f98397cbde40c68c8e20ecfbad5a3611ebbe0ec13767  /tmp/installer-evidence/repair.patch' | sha256sum -c -
+          echo 'ffc59db0068fc45b1bfd490ed21ee159f65e30a430ed9e903ec86543b1167ab2  /tmp/installer-evidence/repair.patch' | sha256sum -c -
           git apply --check /tmp/installer-evidence/repair.patch
           git apply /tmp/installer-evidence/repair.patch
           sha256sum -c /tmp/installer-evidence/sources.sha256
