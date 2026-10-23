@@ -1,0 +1,136 @@
+"""Run the real Bash installer with an isolated home and simulated macOS tools.
+
+These Linux fixtures verify ordering, not a signed or native macOS installation.
+"""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(sys.platform.startswith('linux'), 'isolated Linux host simulation')
+class InstallerSafety(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(prefix='openisland-installer-test-')
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        self.project = self.root / 'project'
+        (self.project / 'scripts').mkdir(parents=True)
+        shutil.copy2(ROOT / 'scripts/install.sh', self.project / 'scripts/install.sh')
+        (self.project / 'VERSION').write_text('0.0.0-fixture\n')
+        (self.project / 'plugin').mkdir()
+        (self.project / 'plugin/index.js').write_text('// new fixture plugin\n')
+        (self.project / 'plugin/package.json').write_text('{"type":"module"}\n')
+        self.home = self.root / 'home'
+        self.install = self.home / 'Applications'
+        self.app = self.install / 'OpenIsland.app'
+        (self.app / 'Contents/MacOS').mkdir(parents=True)
+        self.binary = self.app / 'Contents/MacOS/OpenIsland'
+        self.binary.write_text('previous working installation\n')
+        self.binary.chmod(0o755)
+        self.state = self.home / '.config/openisland'
+        self.state.mkdir(parents=True)
+        (self.state / 'app.pid').write_text('2147483647\n')
+        (self.state / 'state.json').write_text('{"fixture":"retained"}\n')
+        self.plugin = self.home / '.config/opencode/plugins/open-island'
+        self.plugin.mkdir(parents=True)
+        (self.plugin / 'index.js').write_text('// previous plugin\n')
+        self.config = self.home / '.config/opencode/opencode.json'
+        self.config.write_text('{"plugin":[]}\n')
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        self.trace = self.root / 'trace'
+        self.tool('uname', 'printf "%s\\n" "${FIXTURE_PLATFORM:-Darwin}"')
+        self.tool('swift', '''
+case "$*" in
+  *--version*) echo 'Swift fixture';;
+  *--show-bin-path*)
+    echo 'bin-path' >> "$FIXTURE_TRACE"
+    [ "$FIXTURE_MODE" != 'path-failure' ] || exit 9
+    printf '%s\\n' "$FIXTURE_BUILD_BIN";;
+  *)
+    echo 'build' >> "$FIXTURE_TRACE"
+    [ "$FIXTURE_MODE" != 'build-failure' ] || exit 23
+    mkdir -p "$FIXTURE_BUILD_BIN"
+    if [ "$FIXTURE_MODE" != 'missing-binary' ]; then
+      printf 'verified replacement fixture\\n' > "$FIXTURE_BUILD_BIN/OpenIsland"
+    fi;;
+esac
+''')
+        for name in ['pgrep', 'lsof']:
+            self.tool(name, f'echo {name} >> "$FIXTURE_TRACE"; exit 1')
+        self.tool('codesign', 'echo codesign >> "$FIXTURE_TRACE"')
+        # Even on an unexpected host layout the fixture cannot remove an app
+        # outside its own temporary tree. Native macOS execution is skipped.
+        self.tool('rm', '''
+echo "remove $*" >> "$FIXTURE_TRACE"
+for value in "$@"; do
+  case "$value" in -*) ;; "$FIXTURE_ROOT"/*) ;; *) echo 'refused external removal' >&2; exit 87;; esac
+done
+exec /bin/rm "$@"
+''')
+        self.environment = {
+            **os.environ, 'HOME': str(self.home), 'PATH': f'{self.bin}:/usr/bin:/bin',
+            'OPENISLAND_INSTALL_DIR': str(self.install), 'ISLAND_STATE_DIR': str(self.state),
+            'FIXTURE_ROOT': str(self.root), 'FIXTURE_TRACE': str(self.trace),
+            'FIXTURE_BUILD_BIN': str(self.project / '.build/fixture-bin'),
+        }
+
+    def tool(self, name, body):
+        path = self.bin / name
+        path.write_text('#!/bin/bash\nset -eu\n' + body + '\n')
+        path.chmod(0o755)
+
+    def snapshot(self):
+        return {str(path.relative_to(self.home)): path.read_bytes()
+                for path in self.home.rglob('*') if path.is_file()}
+
+    def invoke(self, mode, **environment):
+        return subprocess.run(['bash', str(self.project / 'scripts/install.sh')],
+                              env={**self.environment, 'FIXTURE_MODE': mode, **environment},
+                              capture_output=True, text=True, timeout=10)
+
+    def assert_preserved_after_failure(self, mode):
+        before = self.snapshot()
+        result = self.invoke(mode)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.snapshot(), before, 'failed build must preserve app, plugin, PID and configuration')
+        operations = self.trace.read_text() if self.trace.exists() else ''
+        self.assertNotIn('pgrep', operations)
+        self.assertNotIn('remove ', operations)
+
+    def test_failed_compile_preserves_installed_application(self):
+        self.assert_preserved_after_failure('build-failure')
+
+    def test_failed_binary_path_query_preserves_installed_application(self):
+        self.assert_preserved_after_failure('path-failure')
+
+    def test_missing_compiled_binary_preserves_installed_application(self):
+        self.assert_preserved_after_failure('missing-binary')
+
+    def test_success_still_installs_app_and_plugin_after_verification(self):
+        result = self.invoke('success')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.binary.read_text(), 'verified replacement fixture\n')
+        self.assertEqual((self.plugin / 'index.js').read_text(), '// new fixture plugin\n')
+        self.assertTrue((self.app / 'Contents/Info.plist').is_file())
+        operations = self.trace.read_text().splitlines()
+        self.assertLess(operations.index('build'), operations.index('pgrep'))
+        self.assertLess(operations.index('bin-path'), operations.index('pgrep'))
+        self.assertEqual((self.state / 'state.json').read_text(), '{"fixture":"retained"}\n')
+
+    def test_unsupported_platform_makes_no_installation_changes(self):
+        before = self.snapshot()
+        result = self.invoke('success', FIXTURE_PLATFORM='Linux')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.snapshot(), before)
+        self.assertFalse(self.trace.exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

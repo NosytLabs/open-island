@@ -11,9 +11,6 @@
   <img src="https://img.shields.io/badge/Swift-5.9-orange.svg" alt="Swift 5.9">
   <img src="https://img.shields.io/badge/node-18%2B-339933.svg" alt="Node 18+">
   <a href="https://github.com/NosytLabs/open-island/releases"><img src="https://img.shields.io/github/v/release/NosytLabs/open-island" alt="Release"></a>
-  <img src="https://img.shields.io/badge/tests-71%20passing-2EA44F.svg" alt="71 tests">
-  <img src="https://img.shields.io/badge/Swift-36%20tests-2EA44F.svg" alt="36 Swift tests">
-  <img src="https://img.shields.io/badge/Node-35%20tests-2EA44F.svg" alt="35 Node tests">
   <img src="https://img.shields.io/badge/binary-~750KB-2EA44F.svg" alt="~750KB binary">
   <img src="https://img.shields.io/badge/dependencies-zero-2EA44F.svg" alt="Zero deps">
 </p>
@@ -156,9 +153,13 @@ cd open-island
 ./scripts/install.sh
 ```
 
-This builds the release binary, bundles it as `OpenIsland.app` in
-`~/Applications/`, installs the opencode plugin, and registers it in
-`~/.config/opencode/opencode.json`.
+This builds and locates the release binary **before** stopping or removing an
+existing installation. A compiler failure, failed binary-path query or missing
+output leaves the installed app, plugin, PID file and configuration untouched.
+After verification it replaces the app bundle, installs the opencode plugin,
+and registers it in `~/.config/opencode/opencode.json` when that file and `jq`
+are available. Later copy, signing or configuration failures are not an atomic
+rollback; keep a backup of a working app before an update.
 
 ### Prerequisites
 
@@ -299,8 +300,20 @@ reloads every ~4 s — no restart needed.
 ```bash
 swift build -c release        # ~750 KB binary
 ./scripts/install.sh          # bundles as .app, installs to ~/Applications
-./scripts/test.sh             # 36 Swift + 35 Node plugin tests
+./scripts/test.sh             # real Swift core and Node plugin tests
 ```
+
+The plugin checks can also run separately with `node Tests/plugin.test.js`.
+Linux-only installer fixtures run the actual Bash script against a temporary
+home and simulated macOS tools:
+
+```bash
+python3 -m unittest discover -s Tests -p 'test_install_safety.py' -v
+```
+
+These cases verify failure ordering and preservation, not a native macOS
+installation, signing, or live permission delivery. They skip on non-Linux
+hosts. Use revision-specific test output instead of fixed passing-count badges.
 
 Regenerate the app icon:
 
