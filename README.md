@@ -5,9 +5,10 @@ activity. It consists of a Swift app and an OpenCode plugin that exchange state
 through local files in `~/.config/openisland`.
 
 **Integration status:** Permission delivery has not been verified end to end.
-The installer writes the older OpenCode `plugin` configuration format; OpenCode
-2 uses `plugins` and directory paths. Test the integration with your version and
-do not rely on the permission buttons until it has been verified.
+The plugin targets the older OpenCode API and does not load in OpenCode 2. The
+installer also writes the older `plugin` configuration format; OpenCode 2 uses
+`plugins` and directory paths. Do not rely on the permission buttons until the
+integration has been verified with your version.
 
 This repository is private. Source and release downloads require access. The
 app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
@@ -31,7 +32,7 @@ The installer builds the app, installs it in `~/Applications`, and copies the
 plugin to `~/.config/opencode/plugins/open-island/`. If
 `~/.config/opencode/opencode.json` exists and `jq` is available, the installer
 adds an absolute file path to its `plugin` array. That registration targets the
-older OpenCode configuration format and has not been validated with OpenCode 2.
+older OpenCode configuration format and does not work with OpenCode 2.
 Restart OpenCode after changing its configuration.
 
 The installer replaces only the app at the selected location; quit that copy
