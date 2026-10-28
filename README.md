@@ -12,8 +12,7 @@ provider-backed file-reading session has been tested with OpenCode 1.19.5 and
 2.2.0. OpenCode 1 permission responses are not available in the app because
 their full context is not verified; respond in OpenCode.
 
-This repository is private. Source and release downloads require access. The
-app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
+The app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
 
 ## Requirements
 
@@ -50,10 +49,11 @@ of inactivity by default.
 
 ## Release download
 
-The [latest published release](https://github.com/NosytLabs/open-island/releases)
-is v1.1.2, older than the source tree. Its ZIP contains the app only; obtain its
-matching plugin from the corresponding source. Archives built from this source
-include the app and both plugin versions. To install one of those archives:
+Get a ZIP from [Releases](https://github.com/NosytLabs/open-island/releases).
+Version 1.1.2 and earlier contain only the app; obtain the matching plugin from
+the corresponding source. Newer archives include the app and both plugin
+versions. The v1.1.3 macOS ZIP is built for Apple silicon; Intel Mac users can
+build from source. To install a newer archive:
 
 1. Unzip it and move `OpenIsland.app` to `~/Applications`.
 2. Copy the contents of `plugin-v2/` (for OpenCode 2) or `plugin/` (for
@@ -99,12 +99,18 @@ swift build -c release
 ./scripts/test.sh
 python3 -m unittest discover -s Tests -p 'test_install_safety.py' -v
 python3 -m unittest discover -s Tests -p 'test_release_package.py' -v
+python3 -m unittest discover -s Tests -p 'test_release_safety.py' -v
 ./scripts/build.sh --sign
 ```
 
 Installer fixtures simulate system tools; they do not replace native installation
 or a live OpenCode permission test. `scripts/build.sh` creates
 `dist/OpenIsland.app`; add `--icons` to attempt icon generation.
+With a clean committed checkout and authenticated GitHub CLI,
+`./scripts/release.sh` creates a new tag and a draft release, then checks the uploaded ZIP;
+`./scripts/release.sh --publish` publishes only after that check succeeds.
+If the release fails after the tag or draft is created, inspect those before
+trying again; the script does not replace existing tags or releases.
 
 The OpenCode 2 adapter currently displays session and tool activity and queues
 permission requests. A provider-backed read-only file workflow has been tested;
