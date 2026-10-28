@@ -48,10 +48,18 @@ of inactivity by default.
 ## Release download
 
 The [latest published release](https://github.com/NosytLabs/open-island/releases)
-is v1.1.2, older than the source tree. Its ZIP contains the app only; the plugin
-must be obtained separately from the corresponding source. macOS may block the
-ad-hoc signed app on first launch; use Finder's Open action only if you trust
-the download.
+is v1.1.2, older than the source tree. Its ZIP contains the app only; obtain its
+matching plugin from the corresponding source. Archives built from this source
+include the app and both plugin versions. To install one of those archives:
+
+1. Unzip it and move `OpenIsland.app` to `~/Applications`.
+2. Copy the contents of `plugin-v2/` (for OpenCode 2) or `plugin/` (for
+   OpenCode 1) to `~/.config/opencode/plugins/open-island/`.
+3. For OpenCode 2, add the absolute **directory** path to the `plugins` array
+   in your OpenCode configuration. For OpenCode 1, add the absolute `index.js`
+   path to the `plugin` array. Preserve existing entries and restart OpenCode.
+4. Open the app and test your integration. macOS may block the ad-hoc signed
+   app on first launch; use Finder's Open action only if you trust the download.
 
 ## Usage and configuration
 
@@ -83,6 +91,7 @@ labels can include commands or file paths; treat those files as private.
 swift build -c release
 ./scripts/test.sh
 python3 -m unittest discover -s Tests -p 'test_install_safety.py' -v
+python3 -m unittest discover -s Tests -p 'test_release_package.py' -v
 ./scripts/build.sh --sign
 ```
 

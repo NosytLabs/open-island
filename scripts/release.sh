@@ -102,12 +102,7 @@ codesign --force --deep --sign - "$DIST/$APP_NAME" 2>/dev/null || echo "⚠ code
 
 # ---- zip ---------------------------------------------------------------
 ZIP="$DIST/OpenIsland-$VERSION-macos.zip"
-rm -f "$ZIP"
-# Zip the .app AS A UNIT so the archive contains OpenIsland.app/... not Contents/...
-# -X strips xattr so the quarantine xattr isn't carried inside the archive.
-cd "$DIST"
-zip -q -r -X "$ZIP" "$APP_NAME"
-cd "$ROOT"
+bash "$ROOT/scripts/package-release.sh" "$DIST/$APP_NAME" "$ZIP"
 echo "✅ $ZIP ($(du -h "$ZIP" | cut -f1))"
 
 # ---- create release (or reuse) -----------------------------------------
