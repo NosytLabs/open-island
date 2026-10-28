@@ -15,11 +15,10 @@ import IslandCore
 ///     notch stays expanded while the mouse is over it.
 ///   - **`forceExpand: true`** from the plugin (e.g. permission) auto-
 ///     expands for 2.0 s then auto-clears.
-///   - **Permission approve / deny / always** buttons in the expanded
+///   - **Permission allow / deny** buttons in the expanded
 ///     card write a `permission.replied.json` reply; the plugin reads
 ///     it, calls opencode's reply API, and clears the pending state.
-///   - **Global hotkeys**: ⌘⇧E to toggle, ⌘⇧A approve, ⌘⇧D deny,
-///     ⌘⇧T test bubble.
+///   - **App-focused shortcuts**: ⌘⇧E to toggle, ⌘⇧T test bubble.
 ///
 /// Stability:
 ///   - Panel frame is half-screen canvas anchored at top center.
@@ -84,13 +83,19 @@ final class AppController: NSObject, NSApplicationDelegate {
     // via closures passed through NotchWindowController.
 
     func writePermissionReply(id: String, response: String) {
+        let current = StateStore.read()
+        guard let displayed = model.state.pendingPermission,
+              let pending = current.pendingPermission,
+              pending == displayed, pending.id == id, pending.canApprove,
+              !pending.details.isEmpty,
+              response == PermissionReply.responseAllow || response == PermissionReply.responseDeny
+        else { return }
         let reply = PermissionReply(id: id, response: response)
         do {
-            try FileManager.default.createDirectory(
-                at: IslandPaths.supportDir,
-                withIntermediateDirectories: true)
+            try IslandPaths.prepareSupportDirectory()
             let data = try JSONEncoder().encode(reply)
             try data.write(to: IslandPaths.replyFile, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: IslandPaths.replyFile.path)
             NSLog("OpenIsland: \(response) \(id)")
         } catch {
             NSLog("OpenIsland: failed to write permission reply: \(error)")
@@ -115,10 +120,11 @@ final class AppController: NSObject, NSApplicationDelegate {
         if now.timeIntervalSince(lastConfigReload) >= 2.0 {
             lastConfigReload = now
             let newCfg = AppConfig.load()
-            if newCfg.pollIntervalMs != config.pollIntervalMs {
+            let intervalChanged = newCfg.pollIntervalMs != config.pollIntervalMs
+            config = newCfg
+            if intervalChanged {
                 schedulePollTimer()
             }
-            config = newCfg
         }
         model.config = config
         let s = model.state
@@ -172,7 +178,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let target: IslandVisibility
         if s.isIdle {
             target = .hidden
-        } else if userPinned || scrollRevealed || forceRevealed || hoverRevealed {
+        } else if s.pendingPermission != nil || userPinned || scrollRevealed || forceRevealed || hoverRevealed {
             target = .expanded
         } else {
             target = .slim
@@ -310,8 +316,10 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     private func writeTestState(_ payload: [String: Any]) {
         do {
+            try IslandPaths.prepareSupportDirectory()
             let data = try JSONSerialization.data(withJSONObject: payload, options: [])
             try data.write(to: IslandPaths.stateFile, options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: IslandPaths.stateFile.path)
         } catch {
             NSLog("OpenIsland: failed to write test state: \(error)")
         }
@@ -331,21 +339,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         NSApp.terminate(nil)
     }
 
-    // MARK: - Permission reply (called from menu bar, hot keys)
-
-    func approvePendingPermission() {
-        if let pending = model.state.pendingPermission {
-            writePermissionReply(id: pending.id, response: PermissionReply.responseAllow)
-        }
-    }
-
-    func denyPendingPermission() {
-        if let pending = model.state.pendingPermission {
-            writePermissionReply(id: pending.id, response: PermissionReply.responseDeny)
-        }
-    }
-
-    // MARK: - Global hotkeys
+    // MARK: - App-focused shortcuts
 
     private func installHotKeys() {
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
@@ -355,8 +349,6 @@ final class AppController: NSObject, NSApplicationDelegate {
                 switch event.keyCode {
                 case 14: self.toggle()                       // ⌘⇧E — toggle expanded
                 case 49: self.toggle()                       // ⌘⇧Space — toggle expanded (alternate)
-                case 0:  self.approvePendingPermission()     // ⌘⇧A — approve
-                case 2:  self.denyPendingPermission()        // ⌘⇧D — deny
                 case 17: self.testPermission()               // ⌘⇧T — test permission bubble
                 default: break
                 }

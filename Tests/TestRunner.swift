@@ -441,6 +441,21 @@ test("PermissionReply responses match expected constants") {
     try eq(PermissionReply.responseAlways, "always")
 }
 
+test("permission review details survive decoding") {
+    let json = #"{"id":"x","tool":"shell","label":"short","details":"full command END","canApprove":true}"#
+    let pending = try JSONDecoder().decode(PendingPermission.self, from: Data(json.utf8))
+    let encoded = try JSONEncoder().encode(pending)
+    let object = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+    try eq(object["details"] as? String, "full command END")
+    try eq(object["canApprove"] as? Bool, true)
+}
+
+test("expired v2 permission state is hidden") {
+    let json = #"{"state":"waiting","expiresAt":1,"pendingPermission":{"id":"old","tool":"shell","label":"old","details":"old","canApprove":true}}"#
+    let state = try JSONDecoder().decode(StateFile.self, from: Data(json.utf8))
+    try truthy(state.isExpired, "expired state must not offer permission controls")
+}
+
 // MARK: - summary ---------------------------------------------------------
 
 print("\n\(passed) passed, \(failed) failed")

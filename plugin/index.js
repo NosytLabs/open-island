@@ -11,25 +11,14 @@
  *   corrupt JSON payload.
  * - Maintains a rolling history of the last N tool calls so the
  *   drop-down card can show a recent-activity log.
- * - Honours app → plugin permission replies by polling
- *   permission.replied.json and forwarding them to opencode via the
- *   SDK client.
+ * - Permission decisions are handled in OpenCode, where full request
+ *   context is available.
  *
  * Compatibility: opencode ≥ 1.17 (uses the @opencode-ai/plugin SDK).
  *
- * Permission flow:
- *   1. opencode raises `permission.asked`. Plugin writes
- *      `state.json` with `pendingPermission` + `forceExpand=true`.
- *   2. The user taps Approve / Deny in the OpenIsland expanded card.
- *      App writes `permission.replied.json` with `{id, response}`.
- *   3. Plugin's `permission.replied` watcher picks up the file, calls
- *      `client.permission.reply({requestID, response})`, then deletes
- *      the file.
- *   4. opencode fires `permission.replied`, plugin clears
- *      `pendingPermission` from `state.json`.
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -44,7 +33,6 @@ function stateDir() {
 
 const STATE_DIR = stateDir();
 const STATE_FILE = join(STATE_DIR, "state.json");
-const REPLY_FILE = join(STATE_DIR, "permission.replied.json");
 
 // How many recent tool calls to keep in the history log.
 const HISTORY_LIMIT = 10;
@@ -63,9 +51,6 @@ const pending = new Map(); // callID → { tool, label, startedAt }
 // without re-reading the file. Keeps plugin writes O(1).
 let lastKnownState = null;
 
-// opencode SDK client — set in the plugin entry, used for permission
-// reply forwarding and structured logging.
-let _client = null;
 
 function nowSec() {
 	return Date.now() / 1000;
@@ -99,15 +84,21 @@ function readStateSafe() {
 }
 
 function write(payload) {
-	mkdirSync(STATE_DIR, { recursive: true });
+	mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
+	const stat = lstatSync(STATE_DIR);
+	if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("OpenIsland state directory must be private and not a symlink");
+	if (process.env.ISLAND_STATE_DIR && (stat.mode & 0o077)) throw new Error("Custom OpenIsland state directory must be private (mode 700)");
+	if (!process.env.ISLAND_STATE_DIR) chmodSync(STATE_DIR, 0o700);
 	const data = JSON.stringify({ ...payload, updatedAt: nowSec() });
 	const tmp = `${STATE_FILE}.tmp.${process.pid}`;
-	writeFileSync(tmp, data, "utf-8");
+	writeFileSync(tmp, data, { encoding: "utf-8", mode: 0o600 });
+	chmodSync(tmp, 0o600);
 	try {
 		renameSync(tmp, STATE_FILE);
 	} catch {
 		// EXDEV — fall back to direct write.
-		writeFileSync(STATE_FILE, data, "utf-8");
+		writeFileSync(STATE_FILE, data, { encoding: "utf-8", mode: 0o600 });
+		chmodSync(STATE_FILE, 0o600);
 	}
 	lastKnownState = { ...payload, updatedAt: nowSec() };
 }
@@ -129,9 +120,7 @@ function clear() {
 		pendingPermission: null,
 		updatedAt: nowSec(),
 	};
-	try {
-		writeFileSync(STATE_FILE, JSON.stringify(empty), "utf-8");
-	} catch { /* best effort */ }
+	try { write(empty); } catch { /* best effort */ }
 	lastKnownState = empty;
 }
 
@@ -175,25 +164,6 @@ function extractLabel(tool, input, output) {
 		return truncate(String(output.title));
 	}
 	return "";
-}
-
-// Forward a permission reply from the reply file to opencode via the SDK.
-// Returns true on success so the watcher can delete the file.
-async function forwardPermissionReply(reply) {
-	if (!_client || !_client.permission) {
-		console.warn("[open-island] no SDK client available — cannot forward permission reply");
-		return false;
-	}
-	try {
-		await _client.permission.reply({
-			requestID: reply.id,
-			response: reply.response, // "allow" | "deny" | "always"
-		});
-		return true;
-	} catch (e) {
-		console.error(`[open-island] permission.reply failed: ${e?.message || e}`);
-		return false;
-	}
 }
 
 // --- Event handlers ------------------------------------------------------
@@ -393,49 +363,9 @@ function onMessageUpdated(event) {
 	}
 }
 
-// --- App → plugin: permission reply watcher ---------------------------
-//
-// Polls the reply file every 250 ms while it exists. When the app
-// writes a reply, forward it to opencode, then delete the file so we
-// don't process it twice.
-function startReplyWatcher() {
-	const tick = async () => {
-		if (!existsSync(REPLY_FILE)) return;
-		try {
-			const raw = readFileSync(REPLY_FILE, "utf-8");
-			const reply = JSON.parse(raw);
-			if (!reply?.id || !reply?.response) {
-				unlinkSync(REPLY_FILE);
-				return;
-			}
-			const ok = await forwardPermissionReply(reply);
-			if (ok) {
-				unlinkSync(REPLY_FILE);
-				log(`forwarded ${reply.response} for ${reply.id}`);
-			}
-		} catch (e) {
-			log(`reply watcher error: ${e?.message || e}`);
-		}
-	};
-	setInterval(tick, 250).unref?.();
-}
-
-function log(msg) {
-	if (_client?.app?.log) {
-		_client.app.log({
-			body: { service: "open-island", level: "info", message: msg },
-		}).catch(() => {});
-	} else {
-		console.log(`[open-island] ${msg}`);
-	}
-}
-
 // --- Plugin entry ---------------------------------------------------------
 
-export const OpenIslandPlugin = async ({ client }) => {
-	_client = client ?? null;
-	startReplyWatcher();
-
+export const OpenIslandPlugin = async () => {
 	return {
 		event: async ({ event }) => {
 			if (!event || typeof event.type !== "string") return;

@@ -23,9 +23,16 @@ public enum Identity {
         if let other = livePid(), other != ProcessInfo.processInfo.processIdentifier {
             return false
         }
-        IslandPaths.supportDir.withIntermediateDirectories()
-        let me = String(ProcessInfo.processInfo.processIdentifier)
-        return (try? me.write(to: IslandPaths.pidFile, atomically: true, encoding: .utf8)) != nil
+        do {
+            try IslandPaths.prepareSupportDirectory()
+            let me = String(ProcessInfo.processInfo.processIdentifier)
+            try me.write(to: IslandPaths.pidFile, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: IslandPaths.pidFile.path)
+            return true
+        } catch {
+            NSLog("OpenIsland: cannot prepare private state directory: \(error)")
+            return false
+        }
     }
 
     /// Drop the PID file — but only if it still points at us, so a
@@ -34,12 +41,5 @@ public enum Identity {
         if let pid = livePid(), pid == ProcessInfo.processInfo.processIdentifier {
             try? FileManager.default.removeItem(at: IslandPaths.pidFile)
         }
-    }
-}
-
-extension URL {
-    /// `createDirectory(at:withIntermediateDirectories:true)` without `throws`.
-    fileprivate func withIntermediateDirectories() {
-        try? FileManager.default.createDirectory(at: self, withIntermediateDirectories: true)
     }
 }
