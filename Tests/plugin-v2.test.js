@@ -37,6 +37,28 @@ for (const failure of ['ends', 'throws']) {
   });
 }
 
+test('a failed state reset does not crash when the event stream ends', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'openisland-v2-reset-'));
+  process.env.ISLAND_STATE_DIR = dir;
+  let finish;
+  const stream = {async *[Symbol.asyncIterator]() {
+    yield {type:'permission.asked', data:{id:'request',sessionID:'session',action:'shell'}};
+    await new Promise(resolve => { finish = resolve; });
+  }};
+  const {default:plugin} = await import('../plugin-v2/index.js');
+  const cleanup = await plugin.setup({event:{subscribe:()=>stream},
+    session:{get:async()=>({location:{directory:'/fixture'}})},
+    permission:{reply:async()=>{}},tool:{hook:async()=>{}}});
+  try {
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const expiry = JSON.parse(readFileSync(join(dir,'state.json'))).expiresAt;
+    chmodSync(dir, 0o500);
+    finish();
+    await new Promise(resolve => setTimeout(resolve, 350));
+    assert.equal(JSON.parse(readFileSync(join(dir,'state.json'))).expiresAt, expiry);
+  } finally { chmodSync(dir, 0o700); cleanup(); rmSync(dir,{recursive:true,force:true}); }
+});
+
 test('a real request is displayed and its matching response is sent once', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'openisland-v2-'));
   process.env.ISLAND_STATE_DIR = dir;

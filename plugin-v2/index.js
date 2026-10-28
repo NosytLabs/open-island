@@ -44,6 +44,7 @@ export default {
       clearInterval(timer);
       controller.abort();
       try { resetState(); }
+      catch (error) { console.error('[open-island] could not clear state:', error); }
       finally { closed = true; ownership.close(); }
     };
     try {
