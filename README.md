@@ -8,8 +8,9 @@ when `XDG_CONFIG_HOME` is set).
 **Integration status:** The OpenCode 2 adapter is under active testing. Review
 the request details in the card before choosing Allow once or Deny. If the
 session's project cannot be resolved, respond in OpenCode instead. A complete,
-provider-backed session remains to be verified. OpenCode 1 permission responses
-are not available in the app because their full context is not verified.
+provider-backed file-reading session has been tested with OpenCode 1.19.5 and
+2.2.0. OpenCode 1 permission responses are not available in the app because
+their full context is not verified; respond in OpenCode.
 
 This repository is private. Source and release downloads require access. The
 app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
@@ -17,7 +18,7 @@ app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
 ## Requirements
 
 - macOS 14 or later and Xcode Command Line Tools with Swift 6.
-- OpenCode; version compatibility needs verification.
+- OpenCode 1.19.5 or 2.2.0 were tested; other versions may differ.
 - Node.js 18 or later for the plugin tests, and optionally `jq` for registering
   the plugin in an existing OpenCode JSON configuration.
 
@@ -106,8 +107,9 @@ or a live OpenCode permission test. `scripts/build.sh` creates
 `dist/OpenIsland.app`; add `--icons` to attempt icon generation.
 
 The OpenCode 2 adapter currently displays session and tool activity and queues
-permission requests. Its event details and provider-backed workflows remain
-under test; history and todo progress are not implemented in that adapter.
+permission requests. A provider-backed read-only file workflow has been tested;
+other workflows and event details remain under test. History and todo progress
+are not implemented in that adapter.
 Only one OpenCode 2 instance can own the shared state directory at a time. If
 the plugin reloads while a request is pending, handle that request in OpenCode;
 the adapter does not yet recover pending requests after a reload. The app does
