@@ -23,8 +23,8 @@ if [ "${OPENISLAND_REMOVE_PLUGIN:-0}" = 1 ]; then
     if [ -f "$OPENCODE_JSON" ]; then
         if command -v jq >/dev/null 2>&1; then
             tmp="$(mktemp "${OPENCODE_JSON}.XXXXXX")"
-            if jq --arg p "$PLUGIN_PATH" \
-                'if (.plugin | type) == "array" then .plugin |= map(select(. != $p)) else . end' \
+            if jq --arg p "$PLUGIN_PATH" --arg dir "$PLUGIN_DIR" \
+                '(if (.plugin | type) == "array" then .plugin |= map(select(. != $p)) else . end) | (if (.plugins | type) == "array" then .plugins |= map(select(. != $dir)) else . end)' \
                 "$OPENCODE_JSON" > "$tmp"; then
                 mv "$tmp" "$OPENCODE_JSON"
             else

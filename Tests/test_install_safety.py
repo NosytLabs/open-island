@@ -25,6 +25,9 @@ class InstallerSafety(unittest.TestCase):
         (self.project / 'plugin').mkdir()
         (self.project / 'plugin/index.js').write_text('// new fixture plugin\n')
         (self.project / 'plugin/package.json').write_text('{"type":"module"}\n')
+        (self.project / 'plugin-v2').mkdir()
+        (self.project / 'plugin-v2/index.js').write_text('// v2 fixture plugin\n')
+        (self.project / 'plugin-v2/package.json').write_text('{"type":"module"}\n')
         self.home = self.root / 'home'
         self.install = self.home / 'Applications'
         self.app = self.install / 'OpenIsland.app'
@@ -54,6 +57,7 @@ class InstallerSafety(unittest.TestCase):
             '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister',
             str(self.bin / 'lsregister')))
         self.tool('uname', 'printf "%s\\n" "${FIXTURE_PLATFORM:-Darwin}"')
+        self.tool('opencode', 'echo "${FIXTURE_OPENCODE_VERSION:-1.17.0}"')
         self.tool('swift', '''
 case "$*" in
   *--version*) echo 'Swift fixture';;
@@ -203,6 +207,32 @@ exec /bin/rm "$@"
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(self.plugin.exists())
         self.assertTrue((self.state / 'state.json').exists())
+
+    def test_opencode_v2_installs_and_registers_directory(self):
+        import json
+        jq = shutil.which('jq')
+        if not jq:
+            self.skipTest('jq required')
+        result = self.invoke('success', FIXTURE_OPENCODE_VERSION='2.2.0',
+            PATH=f'{self.bin}:{Path(jq).parent}:/usr/bin:/bin')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.plugin / 'index.js').read_text(), '// v2 fixture plugin\n')
+        config = json.loads(self.config.read_text())
+        self.assertIn(str(self.plugin), config['plugins'])
+        self.assertNotIn(str(self.plugin / 'index.js'), config.get('plugin', []))
+
+    def test_uninstall_removes_v2_registration(self):
+        import json
+        jq = shutil.which('jq')
+        if not jq:
+            self.skipTest('jq required')
+        self.config.write_text(json.dumps({'plugins':[str(self.plugin), 'keep-me']}))
+        result = subprocess.run(['bash', str(self.project / 'scripts/uninstall.sh')],
+            env={**self.environment, 'OPENISLAND_REMOVE_PLUGIN':'1',
+                 'PATH':f'{self.bin}:{Path(jq).parent}:/usr/bin:/bin'},
+            capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(self.config.read_text())['plugins'], ['keep-me'])
 
 
 if __name__ == '__main__':

@@ -137,7 +137,13 @@ echo "  ✅ $INSTALL_DIR/$APP_NAME"
 
 # ---- opencode plugin ----------------------------------------------------
 
-PLUGIN_SRC="$ROOT/plugin/index.js"
+OPENCODE_VERSION="$(opencode --version 2>/dev/null || true)"
+OPENCODE_MAJOR="$(printf '%s' "$OPENCODE_VERSION" | sed -E 's/^[^0-9]*([0-9]+).*/\1/')"
+PLUGIN_ROOT="$ROOT/plugin"
+if [[ "$OPENCODE_MAJOR" =~ ^[0-9]+$ ]] && [ "$OPENCODE_MAJOR" -ge 2 ]; then
+    PLUGIN_ROOT="$ROOT/plugin-v2"
+fi
+PLUGIN_SRC="$PLUGIN_ROOT/index.js"
 PLUGIN_DEST_DIR="$HOME/.config/opencode/plugins/open-island"
 PLUGIN_DEST="$PLUGIN_DEST_DIR/index.js"
 
@@ -151,7 +157,7 @@ if [ -f "$PLUGIN_SRC" ]; then
     echo "▶ Installing opencode plugin → $PLUGIN_DEST_DIR"
     mkdir -p "$PLUGIN_DEST_DIR"
     cp "$PLUGIN_SRC" "$PLUGIN_DEST"
-    [ -f "$ROOT/plugin/package.json" ] && cp "$ROOT/plugin/package.json" "$PLUGIN_DEST_DIR/"
+    [ -f "$PLUGIN_ROOT/package.json" ] && cp "$PLUGIN_ROOT/package.json" "$PLUGIN_DEST_DIR/"
     echo "  ✅ $PLUGIN_DEST"
 fi
 
@@ -162,17 +168,20 @@ if [ -f "$PLUGIN_SRC" ] && [ -f "$OPENCODE_JSON" ]; then
     if command -v jq >/dev/null 2>&1; then
         # Add only if not already present (idempotent across re-installs).
         tmp="$(mktemp)"
-        jq --arg p "$PLUGIN_DEST" \
-           '.plugin = ((.plugin // []) | if index($p) then . else . + [$p] end)' \
+        if [ "$PLUGIN_ROOT" = "$ROOT/plugin-v2" ]; then
+            FILTER='if (.plugin | type) == "array" then .plugin |= map(select(. != $file)) else . end | .plugins = ((.plugins // []) | if index($dir) then . else . + [$dir] end)'
+            ENTRY="$PLUGIN_DEST_DIR"
+        else
+            FILTER='.plugin = ((.plugin // []) | if index($file) then . else . + [$file] end)'
+            ENTRY="$PLUGIN_DEST"
+        fi
+        jq --arg file "$PLUGIN_DEST" --arg dir "$PLUGIN_DEST_DIR" "$FILTER" \
            "$OPENCODE_JSON" > "$tmp" 2>/dev/null \
             && mv "$tmp" "$OPENCODE_JSON" \
-            || rm -f "$tmp"
-        if jq --arg p "$PLUGIN_DEST" -e '.plugin // [] | index($p) != null' "$OPENCODE_JSON" >/dev/null 2>&1; then
-            echo "  ✓ opencode.json references open-island"
-        fi
+            || { rm -f "$tmp"; echo "  ⚠ Could not update opencode.json; register $ENTRY manually." >&2; }
     else
         echo "  ⚠  jq not installed — add this to ~/.config/opencode/opencode.json yourself:"
-        echo "     \"plugin\": [ ..., \"$PLUGIN_DEST\" ]"
+        echo "     For OpenCode $OPENCODE_VERSION, use $PLUGIN_DEST_DIR (v2) or $PLUGIN_DEST (v1)."
     fi
 fi
 

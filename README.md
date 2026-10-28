@@ -4,11 +4,11 @@ OpenIsland is a macOS menu-bar and notch indicator intended to show OpenCode
 activity. It consists of a Swift app and an OpenCode plugin that exchange state
 through local files in `~/.config/openisland`.
 
-**Integration status:** Permission delivery has not been verified end to end.
-The plugin targets the older OpenCode API and does not load in OpenCode 2. The
-installer also writes the older `plugin` configuration format; OpenCode 2 uses
-`plugins` and directory paths. Do not rely on the permission buttons until the
-integration has been verified with your version.
+**Integration status:** The OpenCode 2 adapter has been tested with real
+permission requests on an isolated OpenCode 2.2.0 server and simulated app
+responses. A complete, provider-backed session and the app's on-screen permission
+controls still need end-to-end verification. OpenCode 1 compatibility remains
+unverified; do not rely on its permission buttons without testing your version.
 
 This repository is private. Source and release downloads require access. The
 app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
@@ -31,8 +31,10 @@ cd open-island
 The installer builds the app, installs it in `~/Applications`, and copies the
 plugin to `~/.config/opencode/plugins/open-island/`. If
 `~/.config/opencode/opencode.json` exists and `jq` is available, the installer
-adds an absolute file path to its `plugin` array. That registration targets the
-older OpenCode configuration format and does not work with OpenCode 2.
+registers a directory in `plugins` for OpenCode 2, or a file in `plugin` for
+OpenCode 1. If OpenCode is absent, the installer selects the older plugin; run
+the installer again after installing OpenCode. JSONC configuration requires
+manual setup.
 Restart OpenCode after changing its configuration.
 
 The installer replaces only the app at the selected location; quit that copy
@@ -88,6 +90,10 @@ python3 -m unittest discover -s Tests -p 'test_install_safety.py' -v
 Installer fixtures simulate system tools; they do not replace native installation
 or a live OpenCode permission test. `scripts/build.sh` creates
 `dist/OpenIsland.app`; add `--icons` to attempt icon generation.
+
+The OpenCode 2 adapter currently displays session and tool activity and queues
+permission requests. Its event details and provider-backed workflows remain
+under test; history and todo progress are not implemented in that adapter.
 
 To remove the selected app, quit it and run `./scripts/uninstall.sh`. State and
 the shared plugin are preserved by default. To remove the plugin as well, run

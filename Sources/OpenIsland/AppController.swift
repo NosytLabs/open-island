@@ -115,10 +115,11 @@ final class AppController: NSObject, NSApplicationDelegate {
         if now.timeIntervalSince(lastConfigReload) >= 2.0 {
             lastConfigReload = now
             let newCfg = AppConfig.load()
-            if newCfg.pollIntervalMs != config.pollIntervalMs {
+            let intervalChanged = newCfg.pollIntervalMs != config.pollIntervalMs
+            config = newCfg
+            if intervalChanged {
                 schedulePollTimer()
             }
-            config = newCfg
         }
         model.config = config
         let s = model.state
@@ -172,7 +173,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let target: IslandVisibility
         if s.isIdle {
             target = .hidden
-        } else if userPinned || scrollRevealed || forceRevealed || hoverRevealed {
+        } else if s.pendingPermission != nil || userPinned || scrollRevealed || forceRevealed || hoverRevealed {
             target = .expanded
         } else {
             target = .slim

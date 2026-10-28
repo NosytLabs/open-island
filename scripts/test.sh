@@ -30,3 +30,8 @@ echo
 echo "OpenIsland plugin tests"
 echo "======================="
 node "$ROOT/Tests/plugin.test.js"
+node --test "$ROOT/Tests/plugin-v2.test.js"
+
+if [[ "$(uname)" == Darwin ]]; then
+    bash "$ROOT/scripts/test-controller.sh"
+fi
