@@ -4,11 +4,10 @@ OpenIsland is a macOS menu-bar and notch indicator intended to show OpenCode
 activity. It consists of a Swift app and an OpenCode plugin that exchange state
 through local files in `~/.config/openisland`.
 
-**Integration status:** The OpenCode 2 adapter has been tested with real
-permission requests on an isolated OpenCode 2.2.0 server and simulated app
-responses. A complete, provider-backed session and the app's on-screen permission
-controls still need end-to-end verification. OpenCode 1 compatibility remains
-unverified; do not rely on its permission buttons without testing your version.
+**Integration status:** Allow, Deny and Always were tested through the installed
+app against isolated OpenCode 2.2.0 permission requests. A complete,
+provider-backed session still needs verification. OpenCode 1 compatibility
+remains unverified; test it before relying on its permission buttons.
 
 This repository is private. Source and release downloads require access. The
 app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
