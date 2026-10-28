@@ -11,4 +11,4 @@ for source in "$ROOT"/Sources/OpenIsland/*.swift; do
 done
 swiftc -I "$TEST_DIR" -L "$TEST_DIR" -lIslandCore \
     "${SOURCES[@]}" "$ROOT/Tests/ControllerTest.swift" -o "$TEST_DIR/controller-test"
-DYLD_LIBRARY_PATH="$TEST_DIR" "$TEST_DIR/controller-test"
+ISLAND_STATE_DIR="$TEST_DIR/state" DYLD_LIBRARY_PATH="$TEST_DIR" "$TEST_DIR/controller-test"

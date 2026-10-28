@@ -1,4 +1,5 @@
 import subprocess
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -14,8 +15,18 @@ class ReleasePackage(unittest.TestCase):
             app = root / 'OpenIsland.app' / 'Contents' / 'MacOS'
             app.mkdir(parents=True)
             (app / 'OpenIsland').write_text('fixture executable')
+            project = root / 'project'
+            (project / 'scripts').mkdir(parents=True)
+            shutil.copy(ROOT / 'scripts/package-release.sh', project / 'scripts/package-release.sh')
+            for name in ('plugin', 'plugin-v2'):
+                (project / name).mkdir()
+                for filename in ('index.js', 'package.json'):
+                    shutil.copy(ROOT / name / filename, project / name / filename)
+                (project / name / '.env').write_text('private fixture')
+            for filename in ('README.md', 'LICENSE'):
+                shutil.copy(ROOT / filename, project / filename)
             archive = root / 'release.zip'
-            result = subprocess.run(['bash', str(ROOT / 'scripts/package-release.sh'),
+            result = subprocess.run(['bash', str(project / 'scripts/package-release.sh'),
                                      str(root / 'OpenIsland.app'), str(archive)],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -25,6 +36,7 @@ class ReleasePackage(unittest.TestCase):
                              'plugin/index.js', 'plugin/package.json',
                              'plugin-v2/index.js', 'plugin-v2/package.json',
                              'README.md', 'LICENSE'} <= names)
+            self.assertFalse(any(name.endswith('/.env') for name in names))
 
 
 if __name__ == '__main__':

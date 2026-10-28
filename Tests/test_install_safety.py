@@ -234,6 +234,30 @@ exec /bin/rm "$@"
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(self.config.read_text())['plugins'], ['keep-me'])
 
+    def test_custom_xdg_directory_is_used_for_v2_install_and_removal(self):
+        import json
+        jq = shutil.which('jq')
+        if not jq:
+            self.skipTest('jq required')
+        xdg = self.root / 'custom-config'
+        config = xdg / 'opencode/opencode.json'
+        config.parent.mkdir(parents=True)
+        config.write_text('{}')
+        env = {'XDG_CONFIG_HOME':str(xdg), 'FIXTURE_OPENCODE_VERSION':'2.2.0',
+               'PATH':f'{self.bin}:{Path(jq).parent}:/usr/bin:/bin'}
+        result = self.invoke('success', **env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        plugin = xdg / 'opencode/plugins/open-island'
+        self.assertEqual((plugin / 'index.js').read_text(), '// v2 fixture plugin\n')
+        self.assertEqual(json.loads(config.read_text())['plugins'], [str(plugin)])
+        result = subprocess.run(['bash', str(self.project / 'scripts/uninstall.sh')],
+            env={**self.environment, **env, 'OPENISLAND_REMOVE_PLUGIN':'1'},
+            capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(plugin.exists())
+        self.assertEqual(json.loads(config.read_text())['plugins'], [])
+        self.assertEqual((self.plugin / 'index.js').read_text(), '// previous plugin\n')
+
 
 if __name__ == '__main__':
     unittest.main()

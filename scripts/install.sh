@@ -19,7 +19,8 @@ BINARY_NAME="OpenIsland"
 BUNDLE_ID="com.nosytlabs.openisland"
 BUNDLE_DISPLAY_NAME="OpenIsland"
 
-STATE_DIR="${ISLAND_STATE_DIR:-$HOME/.config/openisland}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE_DIR="${ISLAND_STATE_DIR:-$CONFIG_HOME/openisland}"
 # IMPORTANT: must match IslandPaths.pidFile in Sources/IslandCore/IslandCore.swift
 PID_FILE="$STATE_DIR/app.pid"
 CONFIG_FILE="$STATE_DIR/config.json"
@@ -144,7 +145,7 @@ if [[ "$OPENCODE_MAJOR" =~ ^[0-9]+$ ]] && [ "$OPENCODE_MAJOR" -ge 2 ]; then
     PLUGIN_ROOT="$ROOT/plugin-v2"
 fi
 PLUGIN_SRC="$PLUGIN_ROOT/index.js"
-PLUGIN_DEST_DIR="$HOME/.config/opencode/plugins/open-island"
+PLUGIN_DEST_DIR="$CONFIG_HOME/opencode/plugins/open-island"
 PLUGIN_DEST="$PLUGIN_DEST_DIR/index.js"
 
 # Drop any prior plugin install so we never leave stale files behind.
@@ -163,7 +164,7 @@ fi
 
 # ---- register plugin in opencode.json (idempotent) -----------------------
 
-OPENCODE_JSON="$HOME/.config/opencode/opencode.json"
+OPENCODE_JSON="$CONFIG_HOME/opencode/opencode.json"
 if [ -f "$PLUGIN_SRC" ] && [ -f "$OPENCODE_JSON" ]; then
     if command -v jq >/dev/null 2>&1; then
         # Add only if not already present (idempotent across re-installs).

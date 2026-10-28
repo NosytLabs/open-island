@@ -29,7 +29,7 @@
  *      `pendingPermission` from `state.json`.
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync, existsSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -99,15 +99,21 @@ function readStateSafe() {
 }
 
 function write(payload) {
-	mkdirSync(STATE_DIR, { recursive: true });
+	mkdirSync(STATE_DIR, { recursive: true, mode: 0o700 });
+	const stat = lstatSync(STATE_DIR);
+	if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("OpenIsland state directory must be private and not a symlink");
+	if (process.env.ISLAND_STATE_DIR && (stat.mode & 0o077)) throw new Error("Custom OpenIsland state directory must be private (mode 700)");
+	if (!process.env.ISLAND_STATE_DIR) chmodSync(STATE_DIR, 0o700);
 	const data = JSON.stringify({ ...payload, updatedAt: nowSec() });
 	const tmp = `${STATE_FILE}.tmp.${process.pid}`;
-	writeFileSync(tmp, data, "utf-8");
+	writeFileSync(tmp, data, { encoding: "utf-8", mode: 0o600 });
+	chmodSync(tmp, 0o600);
 	try {
 		renameSync(tmp, STATE_FILE);
 	} catch {
 		// EXDEV — fall back to direct write.
-		writeFileSync(STATE_FILE, data, "utf-8");
+		writeFileSync(STATE_FILE, data, { encoding: "utf-8", mode: 0o600 });
+		chmodSync(STATE_FILE, 0o600);
 	}
 	lastKnownState = { ...payload, updatedAt: nowSec() };
 }
@@ -129,9 +135,7 @@ function clear() {
 		pendingPermission: null,
 		updatedAt: nowSec(),
 	};
-	try {
-		writeFileSync(STATE_FILE, JSON.stringify(empty), "utf-8");
-	} catch { /* best effort */ }
+	try { write(empty); } catch { /* best effort */ }
 	lastKnownState = empty;
 }
 

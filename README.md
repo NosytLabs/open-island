@@ -2,12 +2,14 @@
 
 OpenIsland is a macOS menu-bar and notch indicator intended to show OpenCode
 activity. It consists of a Swift app and an OpenCode plugin that exchange state
-through local files in `~/.config/openisland`.
+through local files in `~/.config/openisland` (or `$XDG_CONFIG_HOME/openisland`
+when `XDG_CONFIG_HOME` is set).
 
-**Integration status:** Allow, Deny and Always were tested through the installed
-app against isolated OpenCode 2.2.0 permission requests. A complete,
-provider-backed session still needs verification. OpenCode 1 compatibility
-remains unverified; test it before relying on its permission buttons.
+**Integration status:** The OpenCode 2 adapter is under active testing. Review
+the request details in the card before choosing Allow once or Deny. If the
+session's project cannot be resolved, respond in OpenCode instead. A complete,
+provider-backed session remains to be verified. OpenCode 1 permission responses
+are not available in the app because their full context is not verified.
 
 This repository is private. Source and release downloads require access. The
 app uses an ad-hoc signature; it is not notarized with an Apple Developer ID.
@@ -42,7 +44,7 @@ intact. Later copy, signing or configuration failures are not rolled back.
 Set `OPENISLAND_INSTALL_DIR` to choose a different app directory.
 
 Launch with `open ~/Applications/OpenIsland.app`. The menu-bar menu includes
-test indicators, permission actions, and Quit. The app exits after 60 seconds
+test indicators and Quit. The app exits after 60 seconds
 of inactivity by default.
 
 ## Release download
@@ -82,8 +84,12 @@ use defaults:
 }
 ```
 
-State and permission replies are stored locally in the same directory. Tool
-labels can include commands or file paths; treat those files as private.
+State and permission replies are stored locally in the same directory. Request
+details can include commands, file paths, and other sensitive data. The default
+state directory and its files are restricted to the current user. If you set
+`ISLAND_STATE_DIR`, create a private directory accessible only to your user.
+Existing filesystem ACLs are not checked; ensure they do not grant other users
+access to the directory.
 
 ## Development
 
@@ -102,6 +108,14 @@ or a live OpenCode permission test. `scripts/build.sh` creates
 The OpenCode 2 adapter currently displays session and tool activity and queues
 permission requests. Its event details and provider-backed workflows remain
 under test; history and todo progress are not implemented in that adapter.
+Only one OpenCode 2 instance can own the shared state directory at a time. If
+the plugin reloads while a request is pending, handle that request in OpenCode;
+the adapter does not yet recover pending requests after a reload. The app does
+not offer an Always approval because the saved scope may be broader than the
+individual request. Ownership uses a local loopback port; if that port is in use,
+the adapter leaves the shared state alone and reports the problem. A stale card
+expires if its owning process stops updating it. If the event stream disconnects,
+the adapter clears the card and stops; restart OpenCode to reconnect.
 
 To remove the selected app, quit it and run `./scripts/uninstall.sh`. State and
 the shared plugin are preserved by default. To remove the plugin as well, run

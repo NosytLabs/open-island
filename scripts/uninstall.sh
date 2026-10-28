@@ -5,9 +5,10 @@ set -euo pipefail
 
 INSTALL_DIR="${OPENISLAND_INSTALL_DIR:-$HOME/Applications}"
 TARGET="$INSTALL_DIR/OpenIsland.app"
-PLUGIN_DIR="$HOME/.config/opencode/plugins/open-island"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+PLUGIN_DIR="$CONFIG_HOME/opencode/plugins/open-island"
 PLUGIN_PATH="$PLUGIN_DIR/index.js"
-OPENCODE_JSON="$HOME/.config/opencode/opencode.json"
+OPENCODE_JSON="$CONFIG_HOME/opencode/opencode.json"
 
 if [ -x "$TARGET/Contents/MacOS/OpenIsland" ] && \
     lsof -t "$TARGET/Contents/MacOS/OpenIsland" >/dev/null 2>&1; then

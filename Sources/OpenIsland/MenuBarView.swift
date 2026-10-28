@@ -36,20 +36,6 @@ final class MenuBarController: NSObject {
 		show.keyEquivalentModifierMask = [.command, .shift]
 		menu.addItem(show)
 
-		// Permission actions — only meaningful when something is pending,
-		// but they're cheap so we always include them.
-		let approve = NSMenuItem(title: "Approve pending permission",
-		                        action: #selector(approvePending), keyEquivalent: "a")
-		approve.target = self
-		approve.keyEquivalentModifierMask = [.command, .shift]
-		menu.addItem(approve)
-
-		let deny = NSMenuItem(title: "Deny pending permission",
-		                      action: #selector(denyPending), keyEquivalent: "d")
-		deny.target = self
-		deny.keyEquivalentModifierMask = [.command, .shift]
-		menu.addItem(deny)
-
 		menu.addItem(.separator())
 
 		let test = NSMenuItem(title: "Test indicator", action: #selector(testIndicator), keyEquivalent: "")
@@ -78,8 +64,6 @@ final class MenuBarController: NSObject {
 	}
 
     @objc private func showDetail()   { appController?.toggle() }
-    @objc private func approvePending() { appController?.approvePendingPermission() }
-    @objc private func denyPending()    { appController?.denyPendingPermission() }
     @objc private func testIndicator()  { appController?.testIndicator() }
     @objc private func testPermission()  { appController?.testPermission() }
     @objc private func revealState()    { appController?.revealStateFile() }

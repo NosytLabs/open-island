@@ -343,10 +343,31 @@ struct IslandRootView: View {
     // MARK: Permission buttons
 
     private func permissionButtons(pending: PendingPermission) -> some View {
-        HStack(spacing: 4) {
-            permissionButton(label: "Deny", tint: Theme.permissionDenyTint.swiftui, response: PermissionReply.responseDeny, id: pending.id)
-            permissionButton(label: "Allow", tint: Theme.permissionAllowTint.swiftui, response: PermissionReply.responseAllow, id: pending.id)
-            permissionButton(label: "Always", tint: Theme.permissionAlwaysTint.swiftui, response: PermissionReply.responseAlways, id: pending.id)
+        VStack(alignment: .leading, spacing: 6) {
+            if !pending.details.isEmpty {
+                Text("Review request details")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundColor(.white)
+                ScrollView {
+                    Text(pending.details)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.85))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+                .frame(height: 110)
+            }
+            if pending.canApprove && !pending.details.isEmpty {
+                HStack(spacing: 4) {
+                    permissionButton(label: "Deny", tint: Theme.permissionDenyTint.swiftui, response: PermissionReply.responseDeny, id: pending.id)
+                    permissionButton(label: "Allow once", tint: Theme.permissionAllowTint.swiftui, response: PermissionReply.responseAllow, id: pending.id)
+                }
+            } else {
+                Text("Review and respond in OpenCode.")
+                    .font(.system(size: 10))
+                    .foregroundColor(.white.opacity(0.85))
+            }
         }
     }
 

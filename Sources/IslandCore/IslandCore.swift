@@ -78,14 +78,18 @@ public struct PendingPermission: Codable, Sendable, Equatable {
 	public var tool: String
 	/// Free-form context — file path, command, etc.
 	public var label: String
-	public init(id: String, tool: String, label: String) {
+	public var details: String
+	public var canApprove: Bool
+	public init(id: String, tool: String, label: String, details: String = "", canApprove: Bool = false) {
 		self.id = id
 		self.tool = tool
 		self.label = label
+		self.details = details
+		self.canApprove = canApprove
 	}
 
 	private enum CodingKeys: String, CodingKey {
-		case id, tool, label
+		case id, tool, label, details, canApprove
 	}
 
 	/// Tolerant decoder — ignores unknown keys (e.g. `sessionID`,
@@ -95,6 +99,8 @@ public struct PendingPermission: Codable, Sendable, Equatable {
 		self.id    = (try? c.decode(String.self, forKey: .id))    ?? ""
 		self.tool  = (try? c.decode(String.self, forKey: .tool))  ?? ""
 		self.label = (try? c.decode(String.self, forKey: .label)) ?? ""
+		self.details = (try? c.decode(String.self, forKey: .details)) ?? ""
+		self.canApprove = (try? c.decode(Bool.self, forKey: .canApprove)) ?? false
 	}
 }
 
@@ -131,6 +137,8 @@ public struct StateFile: Codable, Sendable, Equatable {
 	/// When the agent is waiting on user approval, this describes the
 	/// pending permission so the app can show Approve / Deny buttons.
 	public var pendingPermission: PendingPermission?
+	/// Optional liveness deadline supplied by the OpenCode 2 adapter.
+	public var expiresAt: Double?
 
 	public init(
 		state: IslandState = .idle,
@@ -140,7 +148,8 @@ public struct StateFile: Codable, Sendable, Equatable {
 		forceExpand: Bool = false,
 		history: [HistoryEntry] = [],
 		todos: [TodoItem] = [],
-		pendingPermission: PendingPermission? = nil
+		pendingPermission: PendingPermission? = nil,
+		expiresAt: Double? = nil
 	) {
 		self.state = state
 		self.tool = tool
@@ -150,6 +159,7 @@ public struct StateFile: Codable, Sendable, Equatable {
 		self.history = history
 		self.todos = todos
 		self.pendingPermission = pendingPermission
+		self.expiresAt = expiresAt
 	}
 
 	public static let empty = StateFile()
@@ -167,6 +177,12 @@ public struct StateFile: Codable, Sendable, Equatable {
 		self.history     = (try? c.decode([HistoryEntry].self, forKey: .history)) ?? []
 		self.todos       = (try? c.decode([TodoItem].self,    forKey: .todos))   ?? []
 		self.pendingPermission = try? c.decode(PendingPermission.self, forKey: .pendingPermission)
+		self.expiresAt = try? c.decode(Double.self, forKey: .expiresAt)
+	}
+
+	public var isExpired: Bool {
+		guard let expiresAt else { return false }
+		return Date().timeIntervalSince1970 > expiresAt
 	}
 
 	public var isActive: Bool {
@@ -229,6 +245,25 @@ public enum IslandPaths {
 	public static var configFile:  URL { supportDir.appendingPathComponent("config.json") }
 	/// App → plugin: user clicked Approve / Deny. Plugin reads, deletes.
 	public static var replyFile:   URL { supportDir.appendingPathComponent("permission.replied.json") }
+
+	/// Prepare the dedicated default directory, or verify a custom one without
+	/// changing its permissions. Reject a final-component symlink.
+	public static func prepareSupportDirectory() throws {
+		let fm = FileManager.default
+		let dir = supportDir
+		try fm.createDirectory(at: dir, withIntermediateDirectories: true,
+			attributes: [.posixPermissions: 0o700])
+		let attrs = try fm.attributesOfItem(atPath: dir.path)
+		guard attrs[.type] as? FileAttributeType == .typeDirectory else {
+			throw NSError(domain: "OpenIsland", code: 1, userInfo: [NSLocalizedDescriptionKey: "State directory must be a private directory, not a symlink."])
+		}
+		let mode = (attrs[.posixPermissions] as? NSNumber)?.intValue ?? 0o777
+		let custom = !(ProcessInfo.processInfo.environment["ISLAND_STATE_DIR"] ?? "").isEmpty
+		if custom && (mode & 0o077) != 0 {
+			throw NSError(domain: "OpenIsland", code: 2, userInfo: [NSLocalizedDescriptionKey: "Custom state directory must be private (mode 700)."])
+		}
+		if !custom { try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dir.path) }
+	}
 }
 
 /// Read-only `state.json` access for the app (the plugin is the writer).
@@ -237,6 +272,7 @@ public enum StateStore {
 		guard let data = try? Data(contentsOf: IslandPaths.stateFile),
 			  let file = try? JSONDecoder().decode(StateFile.self, from: data)
 		else { return .empty }
+		if file.isExpired { return .empty }
 		return file
 	}
 }
